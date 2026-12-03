@@ -1,0 +1,53 @@
+@startuml
+title Online Store — Checkout and Payment Activity
+start
+:Customer chooses CheckoutMenu option 1;
+:CheckoutService.startCheckout(actorId);
+:Require customer access;
+:Load cart and check it is non-empty;
+:Check each product is purchasable and has requested stock;
+if (Cart valid?) then (yes)
+  :Copy current product names, prices and quantities into OrderItems;
+  :Create and store unpaid Order;
+  :List customer's shipping addresses;
+  if (Address available and selected?) then (yes)
+    :CheckoutService.selectShippingAddress;
+    :Check customer owns order and address;
+    :Copy AddressDetails and fix final amount;
+    :Customer selects an unpaid order to pay;
+    :PaymentService.startPayment;
+    :Check customer, ownership and payable state;
+    :PaymentGateway.initiate(orderId, finalAmount);
+    :Simulated gateway presents response choices;
+    if (Gateway notification generated?) then (yes)
+      :PaymentService.handleGatewayNotification;
+      if (Gateway status is CONFIRMED?) then (yes)
+        if (Reported amount equals final amount?) then (yes)
+          :Record confirmed Payment;
+          :Set Order status to PAID;
+          :Send order confirmation notification;
+          :Display PAID result;
+        else (no)
+          :Raise AmountMismatchException;
+          :Do not record payment or mark order paid;
+        endif
+      else (no)
+        :Record failed Payment;
+        :Keep Order status UNPAID;
+        :Send failure notification;
+        :Display FAILED result;
+      endif
+    else (no answer)
+      :Leave order unpaid; no payment is recorded;
+      :Display no-answer message;
+    endif
+  else (no)
+    :Tell customer to add an address;
+    :Return to menu; customer can add it and choose option 2 later;
+  endif
+else (no)
+  :Raise EmptyCartException or UnavailableProductException;
+  :CLI Guard displays domain error;
+endif
+stop
+@enduml

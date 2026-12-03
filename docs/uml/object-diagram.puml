@@ -1,0 +1,87 @@
+@startuml
+title Online Store — Object Diagram (ScenarioCheck payment snapshot)
+left to right direction
+
+object "buyer:Account" as buyer {
+  email = buyer@x.com
+  role = CUSTOMER
+}
+object "store:InMemoryDatabase" as store {
+  accounts[buyer.id] = buyer
+  addressBooks[buyer.id] = book
+  products[phone.id] = phone
+  carts[buyer.id] = shoppingCart
+  orders[order.id] = order
+}
+object "book:AddressBook" as book {
+  ownerId = buyer.id
+}
+object "home:Address" as home {
+  details = homeDetails
+}
+object "homeDetails:AddressDetails" as homeDetails {
+  label = Home
+  recipient = Ann
+  phone = 09121234567
+  country = Iran
+  city = Tehran
+  street = Main St 1
+  postalCode = 12345
+}
+object "phone:Product" as phone {
+  name = Phone X
+  currentPrice = USD 999.00
+}
+object "shoppingCart:Cart" as shoppingCart {
+  ownerId = buyer.id
+  itemCount = 1
+}
+object "cartLine:CartItem" as cartLine {
+  productId = phone.id
+  quantity = 2
+}
+object "order:Order" as order {
+  status = PAID
+  ownerId = buyer.id
+  finalAmount = USD 1000.00
+  shippingAddress = homeDetails (immutable snapshot value)
+}
+object "line:OrderItem" as line {
+  productName = Phone
+  unitPrice = USD 500.00
+  quantity = 2
+}
+object "declined:Payment" as declined {
+  status = FAILED
+  amount = USD 1000.00
+  gatewayReference = generated at runtime
+}
+object "confirmed:Payment" as confirmed {
+  status = CONFIRMED
+  amount = USD 1000.00
+  gatewayReference = generated at runtime
+}
+
+store *-- buyer : account map entry
+store *-- book : addressBooks[buyer.id]
+store *-- phone : products map entry
+store *-- shoppingCart : carts[buyer.id]
+store *-- order : orders map entry
+book *-- home : contains
+home --> homeDetails : details
+buyer -- order : ownerId
+buyer -- shoppingCart : ownerId
+shoppingCart *-- cartLine : contains
+cartLine .. phone : productId
+order --> homeDetails : shippingAddress snapshot
+order *-- line : item snapshot
+order *-- declined : attempt 1
+order *-- confirmed : retry
+note bottom of order
+  Snapshot after ScenarioCheck has updated the current product to
+  "Phone X" at USD 999.00. The existing order line retains "Phone"
+  at USD 500.00, as asserted in ScenarioCheck.
+  The cart remains unchanged at quantity 2 when checkout creates the order.
+  Object names are diagram labels; generated IDs/references are not fixed values.
+end note
+@enduml

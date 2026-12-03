@@ -1,0 +1,35 @@
+@startuml
+title Online Store — Component Diagram
+left to right direction
+skinparam componentStyle rectangle
+
+component "Application Bootstrap\nMain" as app
+component "Console UI\ncli package" as cli
+component "Use Cases and Wiring\nservice package" as services
+component "Service DTOs\nservice.dto" as dto
+component "Domain Model\nmodel.*" as model
+component "In-Memory Store\nInMemoryDatabase" as store
+component "Payment Adapter\nSimulatedPaymentGateway" as paymentSim
+component "Notification Adapter\nInMemoryNotificationSender" as notifySim
+interface "PaymentGateway" as gatewayPort
+interface "NotificationSender" as notifyPort
+
+app --> services : creates registry, seeds data
+app --> cli : starts ConsoleApp
+cli --> services : invokes use cases
+cli --> dto : consumes views / commands
+cli --> model : typed IDs, enums, domain exceptions
+services --> dto : creates / consumes DTOs
+services --> model : applies domain operations
+services --> store : reads and writes maps/lists
+services --> gatewayPort : PaymentService
+services --> notifyPort : payment/account/profile services
+paymentSim -up-|> gatewayPort
+notifySim -up-|> notifyPort
+cli --> paymentSim : simulation controls
+cli --> notifySim : flushes queued notices
+note bottom of store
+  InMemoryDatabase is an implementation class in the service package,
+  not a separate database server or persistence layer.
+end note
+@enduml

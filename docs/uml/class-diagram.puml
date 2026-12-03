@@ -1,0 +1,228 @@
+@startuml
+title Online Store — Class Diagram (implemented types)
+skinparam packageStyle rectangle
+hide empty members
+
+package "Application" {
+  class Main {
+    +main(args): void
+  }
+}
+package "CLI" {
+  class ConsoleApp
+  class CheckoutMenu
+  class CliSession
+  class ConsoleIO
+  class ViewPrinter
+}
+package "Service" {
+  class ServiceRegistry {
+    +createInMemory(clock, currency): ServiceRegistry
+    +bootstrapAdministrator(email, password): Id<Account>
+    +seedCategory(name): Id<Category>
+  }
+  class InMemoryDatabase
+  class AccessPolicy
+  class CheckoutService {
+    +startCheckout(actorId): CheckoutDraft
+    +selectShippingAddress(actorId, orderId, addressId): OrderDetails
+  }
+  class PaymentService {
+    +startPayment(actorId, orderId): PaymentInstruction
+    +handleGatewayNotification(notification): PaymentResult
+  }
+  class CartService
+  class CustomerOrderService
+  class AdminOrderService
+  class ProductManagementService
+  class CatalogQueryService
+  class AddressBookService
+  class AuthenticationService
+  class PasswordRecoveryService
+  class ProfileService
+  class InventoryService
+  class ReviewService
+  interface PaymentGateway { +initiate(orderId, amount): PaymentInstruction }
+  class SimulatedPaymentGateway {
+    +simulateNotification(reference, status, paidAmount): GatewayNotification
+  }
+  interface NotificationSender { +send(notification): void }
+  class InMemoryNotificationSender
+}
+package "Domain model" {
+  class Account {
+    -id: Id<Account>
+    -email: EmailAddress [0..1]
+    -phone: PhoneNumber [0..1]
+    -role: Role
+    -profile: Profile
+    +verifyPassword(candidate): boolean
+    +changePassword(newHash): void
+    +updateProfile(profile): void
+  }
+  class Profile <<record>>
+  class EmailAddress <<record>>
+  class PhoneNumber <<record>>
+  enum Role
+  class AddressBook {
+    -ownerId: Id<Account>
+    -addresses: List<Address>
+    +add(addressId, details): Address
+    +edit(addressId, details): Address
+    +delete(addressId): void
+  }
+  class Address {
+    -details: AddressDetails
+    -defaultAddress: boolean
+  }
+  class AddressDetails <<record>>
+  class Cart {
+    -ownerId: Id<Account>
+    -items: List<CartItem>
+    +addProduct(itemId, product, quantity): CartItem
+    +ensureReadyForCheckout(products): void
+  }
+  class CartItem {
+    -productId: Id<Product>
+    -quantity: Quantity
+  }
+  class Product {
+    -name: String
+    -price: Money
+    -stock: Quantity
+    -categoryId: Id<Category>
+    +update(data): void
+    +adjustStock(change): Quantity
+    +registerRating(rating): void
+  }
+  class Category {
+    -name: String
+    -active: boolean
+  }
+  class Order {
+    -ownerId: Id<Account>
+    -items: List<OrderItem>
+    -shippingAddress: AddressDetails
+    -finalAmount: Money
+    -status: OrderStatus
+    -payments: List<Payment>
+    +attachShippingAddress(address): void
+    +ensurePayable(): void
+    +recordConfirmedPayment(...): Payment
+    +recordDeclinedPayment(...): Payment
+  }
+  enum OrderStatus
+  enum PaymentStatus
+  class OrderItem <<record>>
+  class Payment {
+    -amount: Money
+    -status: PaymentStatus
+    -gatewayReference: String
+  }
+  class Review {
+    -productId: Id<Product>
+    -authorId: Id<Account>
+    -rating: Rating
+  }
+  class Money <<record>>
+  class Quantity <<record>>
+  class RatingSummary <<record>>
+  class Rating <<record>>
+  class DomainException
+  class AccessDeniedException
+  class ValidationException
+  class NotFoundException
+  class EmptyCartException
+  class AmountMismatchException
+  class AlreadyPaidException
+}
+package "Service DTOs" {
+  class CheckoutDraft <<record>>
+  class PaymentInstruction <<record>>
+  class GatewayNotification <<record>>
+  class PaymentResult <<record>>
+  class OrderDetails <<record>>
+  class AddressView <<record>>
+  class ProductForm <<record>>
+}
+
+Main ..> ServiceRegistry : creates and seeds
+Main ..> ConsoleApp : starts
+ServiceRegistry *-- InMemoryDatabase
+ServiceRegistry *-- CheckoutService
+ServiceRegistry *-- PaymentService
+ServiceRegistry *-- CartService
+ServiceRegistry *-- CustomerOrderService
+ServiceRegistry *-- AdminOrderService
+ServiceRegistry *-- ProductManagementService
+ServiceRegistry *-- CatalogQueryService
+ServiceRegistry *-- AddressBookService
+ServiceRegistry *-- AuthenticationService
+ServiceRegistry *-- PasswordRecoveryService
+ServiceRegistry *-- ProfileService
+ServiceRegistry *-- InventoryService
+ServiceRegistry *-- ReviewService
+ServiceRegistry ..> SimulatedPaymentGateway : instantiates
+ServiceRegistry ..> InMemoryNotificationSender : instantiates
+ConsoleApp *-- CheckoutMenu
+ConsoleApp *-- CliSession
+ConsoleApp *-- ConsoleIO
+ConsoleApp *-- ViewPrinter
+ConsoleApp ..> ServiceRegistry : obtains services
+CheckoutMenu --> CheckoutService
+CheckoutMenu --> PaymentService
+CheckoutMenu --> CustomerOrderService
+CheckoutMenu --> SimulatedPaymentGateway
+CheckoutMenu --> InMemoryNotificationSender
+CheckoutService --> InMemoryDatabase
+CheckoutService --> AccessPolicy
+CheckoutService ..> Order : creates / updates
+CheckoutService ..> Cart : checks
+PaymentService --> InMemoryDatabase
+PaymentService --> AccessPolicy
+PaymentService --> PaymentGateway
+PaymentService --> NotificationSender
+PaymentService ..> Order : records payment
+SimulatedPaymentGateway ..|> PaymentGateway
+InMemoryNotificationSender ..|> NotificationSender
+
+Account *-- Profile
+Account ..> EmailAddress
+Account ..> PhoneNumber
+Account ..> Role
+AddressBook *-- "0..*" Address
+Cart *-- "0..*" CartItem
+Order *-- "1..*" OrderItem
+Order *-- "0..*" Payment
+Order ..> OrderStatus
+Payment ..> PaymentStatus
+Order --> "0..1" AddressDetails : shippingAddress snapshot
+Product *-- RatingSummary
+Product ..> Rating
+AddressBook ..> Account : owner Id
+Cart ..> Account : owner Id
+CartItem ..> Product : product Id
+Product ..> Category : category Id
+Order ..> Account : owner Id
+OrderItem ..> Product : product Id + copied name/price
+Review ..> Account : author Id
+Review ..> Product : product Id
+OrderItem ..> Money
+Payment ..> Money
+Product ..> Money
+Product ..> Quantity
+AccessDeniedException --|> DomainException
+ValidationException --|> DomainException
+NotFoundException --|> DomainException
+EmptyCartException --|> DomainException
+AmountMismatchException --|> DomainException
+AlreadyPaidException --|> DomainException
+
+CheckoutService ..> CheckoutDraft
+CheckoutService ..> OrderDetails
+CheckoutService ..> AddressView
+PaymentService ..> PaymentInstruction
+PaymentService ..> GatewayNotification
+PaymentService ..> PaymentResult
+PaymentGateway ..> PaymentInstruction
+@enduml
