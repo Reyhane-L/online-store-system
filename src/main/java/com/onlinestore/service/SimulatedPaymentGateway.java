@@ -16,7 +16,7 @@ import java.util.UUID;
  * Gateway simulator used to run the confirmed, declined and amount-mismatch scenarios without
  * a real gateway.
  */
-public class SimulatedPaymentGateway implements PaymentGateway {
+public class SimulatedPaymentGateway implements PaymentGateway, GatewaySimulator {
 
     private static final String REFERENCE_PREFIX = "GW-";
     private static final int REFERENCE_LENGTH = 8;
@@ -32,15 +32,7 @@ public class SimulatedPaymentGateway implements PaymentGateway {
         return instruction;
     }
 
-    /**
-     * Produces the message the gateway would send back.
-     *
-     * @param gatewayReference reference returned by {@link #initiate}
-     * @param status           confirmed or declined
-     * @param paidAmount       amount the customer paid
-     * @return the gateway notification
-     * @throws NotFoundException if the reference was never issued
-     */
+    @Override
     public GatewayNotification simulateNotification(String gatewayReference,
                                                     GatewayStatus status, Money paidAmount) {
         PaymentInstruction instruction = issued.get(gatewayReference);

@@ -8,6 +8,8 @@ import com.onlinestore.model.account.PlainPassword;
 import com.onlinestore.model.account.ResetLink;
 import com.onlinestore.model.account.UnknownContactException;
 import com.onlinestore.model.shared.ValidationException;
+import com.onlinestore.repository.AccountRepository;
+import com.onlinestore.repository.ResetLinkRepository;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
@@ -20,7 +22,8 @@ public class PasswordRecoveryService {
     private static final int TOKEN_BYTES = 24;
     private static final String TOKEN_PARAMETER = "token";
 
-    private final InMemoryDatabase database;
+    private final AccountRepository accounts;
+    private final ResetLinkRepository resetLinks;
     private final AccountLookup lookup;
     private final NotificationSender notifier;
     private final Clock clock;
@@ -30,17 +33,19 @@ public class PasswordRecoveryService {
     /**
      * Creates the service.
      *
-     * @param database     storage
+     * @param accounts Account storage
+     * @param resetLinks ResetLink storage
      * @param lookup       account lookup
      * @param notifier     message sender
      * @param clock        time source
      * @param linkValidity how long a reset link stays valid
      * @param random       source of unguessable tokens
      */
-    public PasswordRecoveryService(InMemoryDatabase database, AccountLookup lookup,
-                                   NotificationSender notifier, Clock clock,
-                                   Duration linkValidity, SecureRandom random) {
-        this.database = database;
+    public PasswordRecoveryService(AccountRepository accounts, ResetLinkRepository resetLinks,
+        AccountLookup lookup, NotificationSender notifier, Clock clock, Duration linkValidity,
+        SecureRandom random) {
+        this.accounts = accounts;
+        this.resetLinks = resetLinks;
         this.lookup = lookup;
         this.notifier = notifier;
         this.clock = clock;
@@ -58,7 +63,7 @@ public class PasswordRecoveryService {
         Account account = lookup.findByIdentifier(identifier)
                 .orElseThrow(() -> new UnknownContactException(contactTypeOf(identifier)));
         ResetLink link = ResetLink.issue(newToken(), account.getId(), clock.instant());
-        database.resetLinks().put(link.getToken(), link);
+        resetLinks.save(link);
         notifier.send(Notification.to(account, NotificationType.RESET_LINK,
                 Map.of(TOKEN_PARAMETER, link.getToken())));
     }
@@ -70,8 +75,9 @@ public class PasswordRecoveryService {
      * @return true if it exists, is unused and not expired
      */
     public boolean isResetLinkUsable(String token) {
-        ResetLink link = database.resetLinks().get(token);
-        return link != null && link.isUsable(clock.instant(), linkValidity);
+        return resetLinks.findByToken(token)
+                .map(link -> link.isUsable(clock.instant(), linkValidity))
+                .orElse(false);
     }
 
     /**
@@ -87,10 +93,12 @@ public class PasswordRecoveryService {
             throw new ValidationException("resetLink", "is invalid or expired");
         }
         PlainPassword password = PlainPassword.of(newPassword);
-        ResetLink link = database.resetLinks().get(token);
-        Account account = database.requireAccount(link.getAccountId());
+        ResetLink link = resetLinks.findByToken(token).orElseThrow();
+        Account account = accounts.require(link.getAccountId());
         account.changePassword(PasswordHash.hash(password));
         link.consume();
+        accounts.save(account);
+        resetLinks.save(link);
         notifier.send(Notification.to(account, NotificationType.PASSWORD_CHANGE_CONFIRMATION,
                 Map.of()));
     }

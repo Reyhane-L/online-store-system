@@ -4,7 +4,6 @@ import com.onlinestore.model.account.AuthSession;
 import com.onlinestore.model.account.Role;
 import com.onlinestore.model.shared.Id;
 import com.onlinestore.service.AuthenticationService;
-import com.onlinestore.service.NotificationFeed;
 import com.onlinestore.service.PasswordRecoveryService;
 import com.onlinestore.service.dto.LoginCommand;
 import com.onlinestore.service.dto.RegisterCommand;
@@ -17,7 +16,7 @@ public class AuthMenu {
     private final CliSession session;
     private final AuthenticationService authentication;
     private final PasswordRecoveryService passwordRecovery;
-    private final NotificationFeed notifications;
+    private final NotificationInbox inbox;
 
     /**
      * Creates the menu.
@@ -27,18 +26,18 @@ public class AuthMenu {
      * @param session          current CLI session
      * @param authentication   authentication service
      * @param passwordRecovery password recovery service
-     * @param notifications    simulated message inbox
+     * @param inbox simulated message inbox
      */
     public AuthMenu(ConsoleIO io, ViewPrinter printer, CliSession session,
                     AuthenticationService authentication,
                     PasswordRecoveryService passwordRecovery,
-                    NotificationFeed notifications) {
+                    NotificationInbox inbox) {
         this.io = io;
         this.printer = printer;
         this.session = session;
         this.authentication = authentication;
         this.passwordRecovery = passwordRecovery;
-        this.notifications = notifications;
+        this.inbox = inbox;
     }
 
     /** Shows the account menu until the user signs in or goes back. */
@@ -116,6 +115,6 @@ public class AuthMenu {
     }
 
     private void showSimulatedMessages() {
-        printer.flushMessages(notifications);
+        inbox.flush();
     }
 }

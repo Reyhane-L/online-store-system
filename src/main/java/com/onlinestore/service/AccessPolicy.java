@@ -3,19 +3,20 @@ package com.onlinestore.service;
 import com.onlinestore.model.account.Account;
 import com.onlinestore.model.shared.AccessDeniedException;
 import com.onlinestore.model.shared.Id;
+import com.onlinestore.repository.AccountRepository;
 
 /** Access checks: customer only, administrator only, owner only (BR-40, BR-42). */
 public class AccessPolicy {
 
-    private final InMemoryDatabase database;
+    private final AccountRepository accounts;
 
     /**
      * Creates the policy.
      *
-     * @param database storage used to load the actor
+     * @param accounts Account storage
      */
-    public AccessPolicy(InMemoryDatabase database) {
-        this.database = database;
+    public AccessPolicy(AccountRepository accounts) {
+        this.accounts = accounts;
     }
 
     /**
@@ -62,10 +63,7 @@ public class AccessPolicy {
     }
 
     private Account load(Id<Account> actorId) {
-        Account account = database.accounts().get(actorId);
-        if (account == null) {
-            throw new AccessDeniedException("unknown actor");
-        }
-        return account;
+        return accounts.findById(actorId)
+                .orElseThrow(() -> new AccessDeniedException("unknown actor"));
     }
 }

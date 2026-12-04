@@ -1,37 +1,54 @@
 @startuml
 title Online Store — Component Diagram
 left to right direction
-skinparam componentStyle rectangle
+skinparam componentStyle uml2
 
-component "Application Bootstrap\nMain" as app
+component "Bootstrap and Wiring\nMain + app package" as app
 component "Console UI\ncli package" as cli
-component "Use Cases and Wiring\nservice package" as services
+component "Use Cases\nservice package" as services
 component "Service DTOs\nservice.dto" as dto
 component "Domain Model\nmodel.*" as model
-component "In-Memory Store\nInMemoryDatabase" as store
-component "Payment Adapter\nSimulatedPaymentGateway" as paymentSim
+component "In-Memory Storage\nrepository.memory" as memory
+component "Payment Simulator\nSimulatedPaymentGateway" as paymentSim
 component "Notification Adapter\nInMemoryNotificationSender" as notifySim
+
+interface "Repository interfaces\n(repository)" as repoPort
 interface "PaymentGateway" as gatewayPort
+interface "GatewaySimulator" as simPort
 interface "NotificationSender" as notifyPort
 interface "NotificationFeed" as feedPort
 
-app --> services : creates registry, seeds data
-app --> cli : starts ConsoleApp
-cli --> services : invokes use cases
-cli --> dto : consumes views / commands
-cli --> model : typed IDs, enums, domain exceptions
-services --> dto : creates / consumes DTOs
-services --> model : applies domain operations
-services --> store : reads and writes maps/lists
-services --> gatewayPort : PaymentService
-services --> notifyPort : payment/account/profile services
-paymentSim -up-|> gatewayPort
-notifySim -up-|> notifyPort
-notifySim -up-|> feedPort
-cli --> paymentSim : simulation controls
-cli --> feedPort : displays and clears queued notices
-note bottom of store
-  InMemoryDatabase is an implementation class in the service package,
-  not a separate database server or persistence layer.
+app ..> cli : builds menus
+app ..> services : creates and injects
+app ..> memory : instantiates
+app ..> paymentSim : instantiates
+app ..> notifySim : instantiates
+
+cli ..> services : invokes use cases
+cli ..> dto : views and commands
+cli ..> model : typed ids, enums, exceptions
+cli ..( simPort
+cli ..( feedPort
+
+services ..> dto
+services ..> model
+services ..( repoPort
+services ..( gatewayPort
+services ..( notifyPort
+
+memory -- repoPort
+memory ..> model : stores entities
+repoPort ..> model
+
+paymentSim -- gatewayPort
+paymentSim -- simPort
+notifySim -- notifyPort
+notifySim -- feedPort
+dto ..> model
+
+note bottom of paymentSim
+  The two simulators are classes of the
+  service package, shown separately because
+  they stand in for external systems.
 end note
 @enduml

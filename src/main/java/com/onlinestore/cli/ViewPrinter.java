@@ -3,8 +3,6 @@ package com.onlinestore.cli;
 import com.onlinestore.model.address.AddressDetails;
 import com.onlinestore.model.shared.Id;
 import com.onlinestore.model.shared.Money;
-import com.onlinestore.service.NotificationFeed;
-import com.onlinestore.service.Notification;
 import com.onlinestore.service.dto.AddressView;
 import com.onlinestore.service.dto.CartItemView;
 import com.onlinestore.service.dto.CartView;
@@ -194,30 +192,6 @@ public class ViewPrinter {
      */
     public String describeStock(StockView row) {
         return row.productName() + ": " + row.quantity() + " in stock";
-    }
-
-    public void printNotifications(List<Notification> notifications) {
-        for (Notification notification : notifications) {
-            String receiver = notification.email().map(e -> e.value())
-                    .orElse(notification.phone().map(p -> p.value()).orElse(NOT_SET));
-            io.println("  [simulated message to " + receiver + "] " + notification.type()
-                    + (notification.parameters().isEmpty() ? "" : " " 
-                    + notification.parameters()));
-        }
-    }
-
-    /**
-     * Prints and then forgets the messages sent so far (simulated e-mail / SMS inbox).
-     *
-     * @param feed notification feed holding messages to display
-     */
-    public void flushMessages(NotificationFeed feed) {
-        List<Notification> sent = feed.getSent();
-        if (!sent.isEmpty()) {
-            io.println("Messages sent by the system:");
-            printNotifications(sent);
-            feed.clear();
-        }
     }
 
     public String formatMoney(Money money) {

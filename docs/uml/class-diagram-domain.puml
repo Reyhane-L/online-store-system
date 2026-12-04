@@ -1,0 +1,572 @@
+@startuml
+title Class Diagram 1/4: Domain model
+left to right direction
+skinparam packageStyle rectangle
+hide empty members
+
+package "com.onlinestore.model.account" {
+  class Account {
+    -id: Id<Account>
+    -email: EmailAddress
+    -phone: PhoneNumber
+    -passwordHash: PasswordHash
+    -role: Role
+    -profile: Profile
+    -registeredAt: Instant
+    +{static} register(Id<Account>, EmailAddress, PhoneNumber, PasswordHash, Role, Instant): Account
+    +verifyPassword(PlainPassword): boolean
+    +changePassword(PasswordHash): void
+    +updateProfile(Profile): void
+    +updateContactDetails(EmailAddress, PhoneNumber): void
+    +isCustomer(): boolean
+    +isAdministrator(): boolean
+    +getId(): Id<Account>
+    +getEmail(): Optional<EmailAddress>
+    +getPhone(): Optional<PhoneNumber>
+    +getRole(): Role
+    +getProfile(): Profile
+    +getRegisteredAt(): Instant
+  }
+  class AuthSession {
+    -id: Id<AuthSession>
+    -accountId: Id<Account>
+    -openedAt: Instant
+    -closedAt: Instant
+    +{static} open(Id<AuthSession>, Id<Account>, Instant): AuthSession
+    +close(Instant): void
+    +isActive(): boolean
+    +getId(): Id<AuthSession>
+    +getAccountId(): Id<Account>
+    +getOpenedAt(): Instant
+  }
+  class AuthenticationFailedException
+  enum ContactType {
+    EMAIL
+    PHONE
+  }
+  class DuplicateAccountException {
+    -contactType: ContactType
+    +getContactType(): ContactType
+  }
+  class EmailAddress <<record>> {
+    -value: String
+    -{static} PATTERN: Pattern
+    +{static} of(String): EmailAddress
+    +{static} isValid(String): boolean
+    +{static} looksLikeEmail(String): boolean
+  }
+  class PasswordHash <<record>> {
+    -value: String
+    -{static} ALGORITHM: String
+    -{static} ITERATIONS: int
+    -{static} SALT_BYTES: int
+    -{static} KEY_BITS: int
+    -{static} SEPARATOR: String
+    -{static} PART_COUNT: int
+    -{static} SALT_INDEX: int
+    -{static} HASH_INDEX: int
+    -{static} MASK: String
+    +{static} of(String): PasswordHash
+    +{static} hash(PlainPassword): PasswordHash
+    +matches(PlainPassword): boolean
+  }
+  class PhoneNumber <<record>> {
+    -value: String
+    -{static} PATTERN: Pattern
+    -{static} SEPARATORS: String
+    +{static} of(String): PhoneNumber
+    +{static} isValid(String): boolean
+  }
+  class PlainPassword <<record>> {
+    -value: String
+    -{static} MASK: String
+    +{static} of(String): PlainPassword
+  }
+  class Profile <<record>> {
+    -fullName: Optional<String>
+    +{static} of(String): Profile
+    +{static} empty(): Profile
+  }
+  class ResetLink {
+    -token: String
+    -accountId: Id<Account>
+    -issuedAt: Instant
+    -consumed: boolean
+    +{static} issue(String, Id<Account>, Instant): ResetLink
+    +isUsable(Instant, Duration): boolean
+    +consume(): void
+    +getToken(): String
+    +getAccountId(): Id<Account>
+    +getIssuedAt(): Instant
+    +isConsumed(): boolean
+  }
+  enum Role {
+    CUSTOMER
+    ADMINISTRATOR
+  }
+  class UnknownContactException {
+    -contactType: ContactType
+    +getContactType(): ContactType
+  }
+}
+package "com.onlinestore.model.address" {
+  class Address {
+    -id: Id<Address>
+    -details: AddressDetails
+    -defaultAddress: boolean
+    +{static} create(Id<Address>, AddressDetails): Address
+    +getId(): Id<Address>
+    +getDetails(): AddressDetails
+    +isDefaultAddress(): boolean
+  }
+  class AddressBook {
+    -id: Id<AddressBook>
+    -ownerId: Id<Account>
+    -addresses: List<Address>
+    +{static} createFor(Id<AddressBook>, Id<Account>): AddressBook
+    +add(Id<Address>, AddressDetails): Address
+    +edit(Id<Address>, AddressDetails): Address
+    +markAsDefault(Id<Address>): void
+    +delete(Id<Address>): void
+    +findAddress(Id<Address>): Optional<Address>
+    +requireAddress(Id<Address>): Address
+    +getDefaultAddress(): Optional<Address>
+    +isOwnedBy(Id<Account>): boolean
+    +getId(): Id<AddressBook>
+    +getOwnerId(): Id<Account>
+    +getAddresses(): List<Address>
+  }
+  class AddressDetails <<record>> {
+    -recipientName: String
+    -phoneNumber: PhoneNumber
+    -country: String
+    -city: String
+    -streetAddress: String
+    -postalCode: String
+    -label: String
+    +{static} of(String, PhoneNumber, String, String, String, String, String): AddressDetails
+  }
+}
+package "com.onlinestore.model.cart" {
+  class Cart {
+    -id: Id<Cart>
+    -ownerId: Id<Account>
+    -items: List<CartItem>
+    +{static} createFor(Id<Cart>, Id<Account>): Cart
+    +addProduct(Id<CartItem>, Product, Quantity): CartItem
+    +changeItemQuantity(Id<CartItem>, Product, Quantity): CartItem
+    +removeItem(Id<CartItem>): void
+    +clear(): void
+    +isEmpty(): boolean
+    +itemCount(): int
+    +findItem(Id<CartItem>): Optional<CartItem>
+    +findItemByProduct(Id<Product>): Optional<CartItem>
+    +calculateTotal(Function<Id<Product>, Product>, Currency): Money
+    +ensureReadyForCheckout(Function<Id<Product>, Product>): void
+    +isOwnedBy(Id<Account>): boolean
+    +getId(): Id<Cart>
+    +getOwnerId(): Id<Account>
+    +getItems(): List<CartItem>
+  }
+  class CartItem {
+    -id: Id<CartItem>
+    -productId: Id<Product>
+    -quantity: Quantity
+    +getId(): Id<CartItem>
+    +getProductId(): Id<Product>
+    +getQuantity(): Quantity
+  }
+  class EmptyCartException
+  class InsufficientStockException {
+    -productId: Id<Product>
+    -requested: Quantity
+    -available: Quantity
+    +getProductId(): Id<Product>
+    +getRequested(): Quantity
+    +getAvailable(): Quantity
+  }
+  class UnavailableProductException {
+    -productId: Id<Product>
+    +getProductId(): Id<Product>
+  }
+}
+package "com.onlinestore.model.catalog" {
+  class Category {
+    -id: Id<Category>
+    -name: String
+    -active: boolean
+    +{static} create(Id<Category>, String, boolean): Category
+    +isDisplayable(): boolean
+    +getId(): Id<Category>
+    +getName(): String
+    +isActive(): boolean
+  }
+  class NegativeStockException {
+    -current: Quantity
+    -requestedDelta: int
+    +getCurrent(): Quantity
+    +getRequestedDelta(): int
+  }
+  class Product {
+    -id: Id<Product>
+    -name: String
+    -description: String
+    -price: Money
+    -images: List<ProductImage>
+    -stock: Quantity
+    -categoryId: Id<Category>
+    -brand: String
+    -active: boolean
+    -createdAt: Instant
+    -ratingSummary: RatingSummary
+    +{static} create(Id<Product>, ProductData, Quantity, Instant): Product
+    +update(ProductData): void
+    +deactivate(): void
+    +isPurchasable(): boolean
+    +isAvailable(): boolean
+    +hasStockFor(Quantity): boolean
+    +adjustStock(StockChange): Quantity
+    +registerRating(Rating): void
+    +isInCategory(Id<Category>): boolean
+    +getId(): Id<Product>
+    +getName(): String
+    +getDescription(): String
+    +getPrice(): Money
+    +getImages(): List<ProductImage>
+    +getStock(): Quantity
+    +getCategoryId(): Id<Category>
+    +getBrand(): Optional<String>
+    +isActive(): boolean
+    +getCreatedAt(): Instant
+    +getRatingSummary(): RatingSummary
+  }
+  class ProductData <<record>> {
+    -name: String
+    -description: String
+    -price: Money
+    -images: List<ProductImage>
+    -categoryId: Id<Category>
+    -brand: Optional<String>
+    +{static} of(String, String, Money, List<ProductImage>, Id<Category>, String): ProductData
+  }
+  class ProductFilter <<record>> {
+    -categoryId: Optional<Id<Category>>
+    -minPrice: Optional<Money>
+    -maxPrice: Optional<Money>
+    -brand: Optional<String>
+    -minRating: Optional<Rating>
+    -availableOnly: boolean
+    +{static} of(Id<Category>, Money, Money, String, Rating, boolean): ProductFilter
+    +{static} none(): ProductFilter
+    +{static} byCategory(Id<Category>): ProductFilter
+    +isEmpty(): boolean
+    +accepts(Product): boolean
+  }
+  class ProductImage <<record>> {
+    -location: String
+    +{static} of(String): ProductImage
+  }
+  class ProductQuery <<record>> {
+    -phrase: Optional<SearchPhrase>
+    -filter: ProductFilter
+    -sortOrder: Optional<SortOrder>
+    +{static} of(SearchPhrase, ProductFilter, SortOrder): ProductQuery
+    +{static} all(): ProductQuery
+    +accepts(Product): boolean
+  }
+  class ProductRules {
+    +{static} requireValid(String, BigDecimal, Integer, Id<Category>): void
+  }
+  class RatingSummary <<record>> {
+    -totalPoints: int
+    -count: int
+    -{static} AVERAGE_SCALE: int
+    +{static} empty(): RatingSummary
+    +withRating(Rating): RatingSummary
+    +average(): BigDecimal
+    +hasRatings(): boolean
+  }
+  class SearchPhrase <<record>> {
+    -text: String
+    +{static} MAX_LENGTH: int
+    +{static} of(String): SearchPhrase
+    +matches(Product): boolean
+  }
+  enum SortOrder {
+    CHEAPEST
+    MOST_EXPENSIVE
+    NEWEST
+    MOST_POPULAR
+    HIGHEST_RATED
+    -comparator: Comparator<Product>
+    +comparator(): Comparator<Product>
+  }
+  class StockChange <<record>> {
+    -delta: int
+    +{static} of(int): StockChange
+    +isDecrease(): boolean
+    +applyTo(Quantity): Quantity
+  }
+}
+package "com.onlinestore.model.inventory" {
+  class StockHistoryEntry {
+    -id: Id<StockHistoryEntry>
+    -productId: Id<Product>
+    -change: StockChange
+    -quantityBefore: Quantity
+    -quantityAfter: Quantity
+    -changedBy: Id<Account>
+    -changedAt: Instant
+    +{static} record(Id<StockHistoryEntry>, Id<Product>, StockChange, Quantity, Quantity, Id<Account>, Instant): StockHistoryEntry
+    +getId(): Id<StockHistoryEntry>
+    +getProductId(): Id<Product>
+    +getChange(): StockChange
+    +getQuantityBefore(): Quantity
+    +getQuantityAfter(): Quantity
+    +getChangedBy(): Id<Account>
+    +getChangedAt(): Instant
+  }
+}
+package "com.onlinestore.model.ordering" {
+  class AlreadyPaidException {
+    -orderId: Id<Order>
+    +getOrderId(): Id<Order>
+  }
+  class AmountMismatchException {
+    -expected: Money
+    -reported: Money
+    +getExpected(): Money
+    +getReported(): Money
+  }
+  class Order {
+    -id: Id<Order>
+    -ownerId: Id<Account>
+    -items: List<OrderItem>
+    -shippingAddress: AddressDetails
+    -finalAmount: Money
+    -status: OrderStatus
+    -payments: List<Payment>
+    -createdAt: Instant
+    +{static} create(Id<Order>, Id<Account>, List<OrderItem>, Instant): Order
+    +attachShippingAddress(AddressDetails): void
+    +calculateFinalAmount(): Money
+    +ensurePayable(): void
+    +recordConfirmedPayment(Id<Payment>, Money, String, Instant): Payment
+    +recordDeclinedPayment(Id<Payment>, Money, String, Instant): Payment
+    +isPaid(): boolean
+    +isOwnedBy(Id<Account>): boolean
+    +containsProduct(Id<Product>): boolean
+    +getId(): Id<Order>
+    +getOwnerId(): Id<Account>
+    +getItems(): List<OrderItem>
+    +getShippingAddress(): Optional<AddressDetails>
+    +getFinalAmount(): Optional<Money>
+    +getStatus(): OrderStatus
+    +getPayments(): List<Payment>
+    +getCreatedAt(): Instant
+  }
+  class OrderItem <<record>> {
+    -productId: Id<Product>
+    -productName: String
+    -unitPrice: Money
+    -quantity: Quantity
+    +{static} of(Id<Product>, String, Money, Quantity): OrderItem
+    +subtotal(): Money
+  }
+  enum OrderStatus {
+    UNPAID
+    PAID
+  }
+  class Payment {
+    -id: Id<Payment>
+    -amount: Money
+    -status: PaymentStatus
+    -gatewayReference: String
+    -recordedAt: Instant
+    +isConfirmed(): boolean
+    +getId(): Id<Payment>
+    +getAmount(): Money
+    +getStatus(): PaymentStatus
+    +getGatewayReference(): String
+    +getRecordedAt(): Instant
+  }
+  enum PaymentStatus {
+    CONFIRMED
+    FAILED
+  }
+}
+package "com.onlinestore.model.review" {
+  class PurchaseRequiredException {
+    -productId: Id<Product>
+    +getProductId(): Id<Product>
+  }
+  class Review {
+    -id: Id<Review>
+    -productId: Id<Product>
+    -authorId: Id<Account>
+    -text: ReviewText
+    -rating: Rating
+    -createdAt: Instant
+    +{static} publish(Id<Review>, Id<Product>, Id<Account>, ReviewText, Rating, Instant): Review
+    +getId(): Id<Review>
+    +getProductId(): Id<Product>
+    +getAuthorId(): Id<Account>
+    +getText(): Optional<ReviewText>
+    +getRating(): Rating
+    +getCreatedAt(): Instant
+  }
+  class ReviewText <<record>> {
+    -value: String
+    +{static} MAX_LENGTH: int
+    +{static} of(String): ReviewText
+  }
+}
+package "com.onlinestore.model.shared" {
+  class AccessDeniedException {
+    -reason: String
+    +getReason(): String
+  }
+  class DomainException {
+    -code: String
+    +getCode(): String
+  }
+  class Id<T> <<record>> {
+    -value: UUID
+  }
+  class Money <<record>> {
+    -amount: BigDecimal
+    -currency: Currency
+    +{static} of(BigDecimal, Currency): Money
+    +{static} zero(Currency): Money
+    +plus(Money): Money
+    +minus(Money): Money
+    +times(int): Money
+    +isZero(): boolean
+    +isGreaterThan(Money): boolean
+    +compareTo(Money): int
+    +compareTo(Object): int
+  }
+  class NotFoundException {
+    -entityType: String
+    -identifier: String
+    +getEntityType(): String
+    +getIdentifier(): String
+  }
+  class Quantity <<record>> {
+    -value: int
+    +{static} of(int): Quantity
+    +{static} zero(): Quantity
+    +plus(Quantity): Quantity
+    +minus(Quantity): Quantity
+    +isZero(): boolean
+    +isPositive(): boolean
+    +isGreaterThan(Quantity): boolean
+    +isAtLeast(Quantity): boolean
+  }
+  class Rating <<record>> {
+    -value: int
+    +{static} MIN: int
+    +{static} MAX: int
+    +{static} of(int): Rating
+    +{static} isValid(int): boolean
+  }
+  class ValidationException {
+    -field: String
+    -reason: String
+    +getField(): String
+    +getReason(): String
+  }
+}
+
+AccessDeniedException --|> DomainException
+Account *-- Profile : profile
+Account --> EmailAddress : email
+Account --> PasswordHash : passwordHash
+Account --> PhoneNumber : phone
+Account --> Role : role
+Account ..> PlainPassword
+Address --> AddressDetails : details
+AddressBook *-- "0..*" Address : addresses
+AddressBook ..> Account : ownerId (Id)
+AddressBook ..> AddressDetails
+AddressDetails --> PhoneNumber : phoneNumber
+AlreadyPaidException --|> DomainException
+AlreadyPaidException ..> Order : orderId (Id)
+AmountMismatchException --> Money : expected
+AmountMismatchException --> Money : reported
+AmountMismatchException --|> DomainException
+AuthSession ..> Account : accountId (Id)
+AuthenticationFailedException --|> DomainException
+Cart *-- "0..*" CartItem : items
+Cart ..> Account : ownerId (Id)
+Cart ..> Money
+Cart ..> Product
+Cart ..> Quantity
+CartItem --> Quantity : quantity
+CartItem ..> Product : productId (Id)
+DuplicateAccountException --> ContactType : contactType
+DuplicateAccountException --|> DomainException
+EmptyCartException --|> DomainException
+InsufficientStockException --> Quantity : available
+InsufficientStockException --> Quantity : requested
+InsufficientStockException --|> DomainException
+InsufficientStockException ..> Product : productId (Id)
+NegativeStockException --> Quantity : current
+NegativeStockException --|> DomainException
+NotFoundException --|> DomainException
+Order *-- "0..*" Payment : payments
+Order *-- "1..*" OrderItem : items
+Order --> AddressDetails : shippingAddress
+Order --> Money : finalAmount
+Order --> OrderStatus : status
+Order ..> Account : ownerId (Id)
+Order ..> Product
+OrderItem --> Money : unitPrice
+OrderItem --> Quantity : quantity
+OrderItem ..> Product : productId (Id)
+PasswordHash ..> PlainPassword
+Payment --> Money : amount
+Payment --> PaymentStatus : status
+Product *-- "0..*" ProductImage : images
+Product *-- RatingSummary : ratingSummary
+Product --> Money : price
+Product --> Quantity : stock
+Product ..> Category : categoryId (Id)
+Product ..> ProductData
+Product ..> Rating
+Product ..> StockChange
+ProductData --> "0..*" ProductImage : images
+ProductData --> Money : price
+ProductData ..> Category : categoryId (Id)
+ProductFilter --> Money : maxPrice
+ProductFilter --> Money : minPrice
+ProductFilter --> Rating : minRating
+ProductFilter ..> Category : categoryId (Id)
+ProductFilter ..> Product
+ProductQuery --> ProductFilter : filter
+ProductQuery --> SearchPhrase : phrase
+ProductQuery --> SortOrder : sortOrder
+ProductQuery ..> Product
+ProductRules ..> Category
+PurchaseRequiredException --|> DomainException
+PurchaseRequiredException ..> Product : productId (Id)
+RatingSummary ..> Rating
+ResetLink ..> Account : accountId (Id)
+Review --> Rating : rating
+Review --> ReviewText : text
+Review ..> Account : authorId (Id)
+Review ..> Product : productId (Id)
+SearchPhrase ..> Product
+SortOrder ..> Product
+StockChange ..> Quantity
+StockHistoryEntry --> Quantity : quantityAfter
+StockHistoryEntry --> Quantity : quantityBefore
+StockHistoryEntry --> StockChange : change
+StockHistoryEntry ..> Account : changedBy (Id)
+StockHistoryEntry ..> Product : productId (Id)
+UnavailableProductException --|> DomainException
+UnavailableProductException ..> Product : productId (Id)
+UnknownContactException --> ContactType : contactType
+UnknownContactException --|> DomainException
+ValidationException --|> DomainException
+@enduml

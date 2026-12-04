@@ -1,67 +1,30 @@
-# SOLID Review — Current Implementation
+# SOLID review and refactoring
 
-## Review scope
+## Changes
 
-Reviewed the Java source under `src/main/java/com/onlinestore`, focusing on class responsibilities,
-extension points, inheritance, interface sizes, and dependencies between the CLI and service code.
-The statements below distinguish clear findings from possible tradeoffs.
+| Principle | Problem found | Change |
+|---|---|---|
+| Single Responsibility | `ServiceRegistry` wired services and also created the administrator and categories. `ConsoleApp` wired every menu, ran the loop and handled three role menus. `ViewPrinter` formatted views and also consumed the notification queue. | `BootstrapService` and `DemoDataSeeder` create start-up data. `ConsoleAppFactory` wires the console, `MainMenu` shows one menu and `ConsoleApp` only runs the loop. `NotificationInbox` shows and clears messages. |
+| Open/Closed | `ErrorMessages` was a chain of `instanceof` checks. `ConsoleApp` had one hard-coded method per role. | Error texts are registered in an `ErrorCatalog` whose lookup does not change. Main menus are `MainMenu` objects built from a list of options. A new error or menu is added by a registration. |
+| Liskov Substitution | No violation found. | Services use only the contracts of the repository, gateway and notification interfaces, and save entities after changing them, so a storage implementation that copies data can replace the in-memory one. |
+| Interface Segregation | Every service received `InMemoryDatabase` and could reach all collections. | One small repository interface per kind of data; each service receives only those it uses. The gateway simulator is a separate interface from `PaymentGateway`, and `NotificationFeed` from `NotificationSender`. |
+| Dependency Inversion | Services depended on the concrete `InMemoryDatabase`. `CheckoutMenu` depended on `SimulatedPaymentGateway`. | Services depend on repository interfaces and `CheckoutMenu` on `GatewaySimulator`. Concrete classes are chosen in the `app` package. |
 
-## Findings by principle
+An earlier step of this refactoring had already introduced `NotificationFeed`, so that the
+console no longer depends on `InMemoryNotificationSender`.
 
-### Single Responsibility Principle (SRP)
+## Limits
 
-**No clear violation identified.** `Main` chooses runtime configuration, seeds demo content, and
-starts the CLI; `ServiceRegistry` wires services and provides bootstrap helpers. These have more
-than one kind of operation, but both are startup/composition responsibilities in this small CLI.
-Splitting them now would add structure without a demonstrated change pressure. The individual
-services and menus are otherwise organized around specific use cases.
-
-### Open/Closed Principle (OCP)
-
-**No clear violation identified.** The payment and notification boundaries already use interfaces.
-`PaymentService` branches on the two implemented `GatewayStatus` values (`CONFIRMED`, `DECLINED`),
-which are the complete statuses in this simulation. Adding another status would require a change,
-but no requirement for additional statuses or plug-in rules is present.
-
-### Liskov Substitution Principle (LSP)
-
-**No violation observed.** The inspected inheritance is primarily domain exception subclasses of
-`DomainException`. The integration implementations implement small interfaces. No subclass
-behavior contradicting its parent/interface contract was found.
-
-### Interface Segregation Principle (ISP)
-
-**No violation identified.** `PaymentGateway` and `NotificationSender` each expose one focused
-operation. The CLI reads and clears queued notifications, which is not part of sending; that
-read-side behavior is represented by a separate `NotificationFeed` interface after this refactor.
-
-### Dependency Inversion Principle (DIP)
-
-**Finding and change.** The CLI depended directly on `InMemoryNotificationSender` to display and
-clear simulated messages. This coupled presentation classes to one concrete adapter. The change
-adds `NotificationFeed` for that read-side contract. `InMemoryNotificationSender` now implements
-both `NotificationSender` (send side) and `NotificationFeed` (CLI read side); `ConsoleApp`,
-`AuthMenu`, `CheckoutMenu`, and `ViewPrinter` depend on `NotificationFeed`.
-
-The use-case services still depend on concrete `InMemoryDatabase`. This is a potential storage
-coupling if replaceable persistence becomes a requirement. The application is explicitly
-in-memory today, and extracting repository ports for every map/list would be a broader persistence
-design change without a current second implementation, so no such refactor was made.
-
-## Changes implemented
-
-- Added `service/NotificationFeed.java` with `getSent()` and `clear()` operations.
-- Updated `InMemoryNotificationSender` to implement `NotificationFeed` as well as
-  `NotificationSender`.
-- Changed the CLI notification display path and `ServiceRegistry.notifications()` return type to
-  the read-side interface.
-- Updated the class and component UML sources to show the new interface and dependencies.
-
-The outgoing notification flow and CLI display/clear behavior are intended to remain unchanged.
+- Services still use the concrete classes `AccessPolicy` and `AccountLookup`. They hold rules
+  rather than infrastructure and have a single implementation.
+- `PaymentService` switches over `GatewayStatus`, a closed set of two values.
+- Registering a new error text still means adding a line in `ErrorMessages`.
+- The in-memory repositories have no transactions; a persistent implementation would need them.
 
 ## Verification
 
-The Maven verification command could not run because `mvn` is not installed and the repository has
-no Maven wrapper. As an equivalent source-level check, all main and test Java files compiled with
-`javac --release 17`, and the documented `ScenarioCheck` completed successfully: all 55 checks
-passed. The classes were written under `/private/tmp`, not into the repository.
+- Main and test sources compile with `javac --release 17` (JDK 21).
+- `ScenarioCheck` passes all 55 checks.
+- A scripted customer and administrator session produced the same output before and after the
+  refactoring, after masking generated ids, references and times.
+- The Maven commands were not run in the review environment.

@@ -1,0 +1,274 @@
+@startuml
+title Class Diagram 4/4: Console user interface
+left to right direction
+skinparam packageStyle rectangle
+hide empty members
+
+package "com.onlinestore.cli" {
+  class AddressMenu {
+    -io: ConsoleIO
+    -printer: ViewPrinter
+    -session: CliSession
+    -addressBook: AddressBookService
+    +run(): void
+  }
+  class AdminOrderMenu {
+    -io: ConsoleIO
+    -printer: ViewPrinter
+    -session: CliSession
+    -adminOrders: AdminOrderService
+    +run(): void
+  }
+  class AuthMenu {
+    -io: ConsoleIO
+    -printer: ViewPrinter
+    -session: CliSession
+    -authentication: AuthenticationService
+    -passwordRecovery: PasswordRecoveryService
+    -inbox: NotificationInbox
+    +run(): void
+    +logout(): void
+  }
+  class CartMenu {
+    -io: ConsoleIO
+    -printer: ViewPrinter
+    -session: CliSession
+    -cart: CartService
+    -catalog: CatalogQueryService
+    +run(): void
+  }
+  class CatalogMenu {
+    -io: ConsoleIO
+    -printer: ViewPrinter
+    -session: CliSession
+    -catalog: CatalogQueryService
+    +run(): void
+  }
+  class CheckoutMenu {
+    -{static} CONFIRM_CHOICE: String
+    -{static} DECLINE_CHOICE: String
+    -{static} WRONG_AMOUNT_CHOICE: String
+    -io: ConsoleIO
+    -printer: ViewPrinter
+    -session: CliSession
+    -checkout: CheckoutService
+    -payment: PaymentService
+    -gateway: GatewaySimulator
+    -orders: CustomerOrderService
+    -inbox: NotificationInbox
+    +run(): void
+  }
+  class CliSession {
+    -sessionId: Id<AuthSession>
+    -actorId: Id<Account>
+    -role: Role
+    +signIn(Id<AuthSession>, Id<Account>, Role): void
+    +signOut(): void
+    +isSignedIn(): boolean
+    +isAdministrator(): boolean
+    +requireActorId(): Id<Account>
+    +requireSessionId(): Id<AuthSession>
+  }
+  class ConsoleApp {
+    -io: ConsoleIO
+    -inbox: NotificationInbox
+    -menus: List<MainMenu>
+    +run(): void
+  }
+  class ConsoleIO {
+    -{static} CANCEL_CHOICE: String
+    -reader: BufferedReader
+    -out: PrintStream
+    +{static} of(InputStream, PrintStream): ConsoleIO
+    +println(String): void
+    +print(String): void
+    +prompt(String): String
+    +promptPassword(String): String
+    +promptOptional(String): String
+    +promptInt(String): int
+    +promptOptionalInt(String): Integer
+    +promptDecimal(String): BigDecimal
+    +promptOptionalDecimal(String): BigDecimal
+    +confirm(String): boolean
+  }
+  class ErrorCatalog {
+    -texts: Map<Class<? extends DomainException>, Function<DomainException, String>>
+    -fallback: String
+    +register(Class<T>, Function<T, String>): <T extends DomainException> ErrorCatalog
+    +textFor(DomainException): String
+  }
+  class ErrorMessages {
+    -{static} PREFIX: String
+    -{static} CATALOG: ErrorCatalog
+    +{static} describe(DomainException): String
+  }
+  class Guard
+  class InputEndedException
+  class InventoryMenu {
+    -io: ConsoleIO
+    -printer: ViewPrinter
+    -session: CliSession
+    -inventory: InventoryService
+    +run(): void
+  }
+  class MainMenu {
+    -{static} EXIT_CHOICE: String
+    -io: ConsoleIO
+    -title: String
+    -audience: BooleanSupplier
+    -options: List<MenuOption>
+    +applies(): boolean
+    +showOnce(): boolean
+  }
+  class MenuOption <<record>> {
+    -label: String
+    -action: Runnable
+  }
+  class NotificationInbox {
+    -{static} NO_RECEIVER: String
+    -io: ConsoleIO
+    -feed: NotificationFeed
+    +flush(): void
+  }
+  class OrderMenu {
+    -io: ConsoleIO
+    -printer: ViewPrinter
+    -session: CliSession
+    -orders: CustomerOrderService
+    +run(): void
+  }
+  class ProductAdminMenu {
+    -{static} IMAGE_SEPARATOR: String
+    -io: ConsoleIO
+    -printer: ViewPrinter
+    -session: CliSession
+    -productManagement: ProductManagementService
+    -catalog: CatalogQueryService
+    +run(): void
+  }
+  class ProfileMenu {
+    -io: ConsoleIO
+    -printer: ViewPrinter
+    -session: CliSession
+    -profile: ProfileService
+    +run(): void
+  }
+  class ReviewMenu {
+    -io: ConsoleIO
+    -printer: ViewPrinter
+    -session: CliSession
+    -reviews: ReviewService
+    -catalog: CatalogQueryService
+    +run(): void
+  }
+  class ViewPrinter {
+    -{static} SHORT_ID_LENGTH: int
+    -{static} NOT_SET: String
+    -io: ConsoleIO
+    +printProductList(List<ProductSummary>): void
+    +describeProduct(ProductSummary): String
+    +printProductDetails(ProductDetails): void
+    +printReviews(List<ReviewView>): void
+    +printCategories(List<CategoryView>): void
+    +printCart(CartView): void
+    +describeCartItem(CartItemView): String
+    +printAddresses(List<AddressView>): void
+    +describeAddress(AddressView): String
+    +printProfile(ProfileView): void
+    +printOrderList(List<OrderSummary>): void
+    +describeOrder(OrderSummary): String
+    +printOrderDetails(OrderDetails): void
+    +printInventory(List<StockView>): void
+    +describeStock(StockView): String
+    +formatMoney(Money): String
+  }
+}
+
+' Types detailed in another class diagram file
+class Account <<external>>
+class AddressBookService <<external>>
+class AdminOrderService <<external>>
+class AuthSession <<external>>
+class AuthenticationService <<external>>
+class CartService <<external>>
+class CatalogQueryService <<external>>
+class CheckoutService <<external>>
+class CustomerOrderService <<external>>
+class DomainException <<external>>
+class GatewaySimulator <<external>>
+class InventoryService <<external>>
+class NotificationFeed <<external>>
+class PasswordRecoveryService <<external>>
+class PaymentService <<external>>
+class ProductManagementService <<external>>
+class ProfileService <<external>>
+class ReviewService <<external>>
+class Role <<external>>
+
+AddressMenu --> AddressBookService : addressBook
+AddressMenu --> CliSession : session
+AddressMenu --> ConsoleIO : io
+AddressMenu --> ViewPrinter : printer
+AdminOrderMenu --> AdminOrderService : adminOrders
+AdminOrderMenu --> CliSession : session
+AdminOrderMenu --> ConsoleIO : io
+AdminOrderMenu --> ViewPrinter : printer
+AuthMenu --> AuthenticationService : authentication
+AuthMenu --> CliSession : session
+AuthMenu --> ConsoleIO : io
+AuthMenu --> NotificationInbox : inbox
+AuthMenu --> PasswordRecoveryService : passwordRecovery
+AuthMenu --> ViewPrinter : printer
+CartMenu --> CartService : cart
+CartMenu --> CatalogQueryService : catalog
+CartMenu --> CliSession : session
+CartMenu --> ConsoleIO : io
+CartMenu --> ViewPrinter : printer
+CatalogMenu --> CatalogQueryService : catalog
+CatalogMenu --> CliSession : session
+CatalogMenu --> ConsoleIO : io
+CatalogMenu --> ViewPrinter : printer
+CheckoutMenu --> CheckoutService : checkout
+CheckoutMenu --> CliSession : session
+CheckoutMenu --> ConsoleIO : io
+CheckoutMenu --> CustomerOrderService : orders
+CheckoutMenu --> GatewaySimulator : gateway
+CheckoutMenu --> NotificationInbox : inbox
+CheckoutMenu --> PaymentService : payment
+CheckoutMenu --> ViewPrinter : printer
+CliSession --> Role : role
+CliSession ..> Account : actorId (Id)
+CliSession ..> AuthSession : sessionId (Id)
+ConsoleApp --> "0..*" MainMenu : menus
+ConsoleApp --> ConsoleIO : io
+ConsoleApp --> NotificationInbox : inbox
+ErrorCatalog --> "0..*" DomainException : texts
+ErrorMessages --> ErrorCatalog : CATALOG
+InventoryMenu --> CliSession : session
+InventoryMenu --> ConsoleIO : io
+InventoryMenu --> InventoryService : inventory
+InventoryMenu --> ViewPrinter : printer
+MainMenu --> "0..*" MenuOption : options
+MainMenu --> ConsoleIO : io
+NotificationInbox --> ConsoleIO : io
+NotificationInbox --> NotificationFeed : feed
+OrderMenu --> CliSession : session
+OrderMenu --> ConsoleIO : io
+OrderMenu --> CustomerOrderService : orders
+OrderMenu --> ViewPrinter : printer
+ProductAdminMenu --> CatalogQueryService : catalog
+ProductAdminMenu --> CliSession : session
+ProductAdminMenu --> ConsoleIO : io
+ProductAdminMenu --> ProductManagementService : productManagement
+ProductAdminMenu --> ViewPrinter : printer
+ProfileMenu --> CliSession : session
+ProfileMenu --> ConsoleIO : io
+ProfileMenu --> ProfileService : profile
+ProfileMenu --> ViewPrinter : printer
+ReviewMenu --> CatalogQueryService : catalog
+ReviewMenu --> CliSession : session
+ReviewMenu --> ConsoleIO : io
+ReviewMenu --> ReviewService : reviews
+ReviewMenu --> ViewPrinter : printer
+ViewPrinter --> ConsoleIO : io
+@enduml
