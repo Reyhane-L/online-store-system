@@ -6,6 +6,8 @@ import com.onlinestore.model.catalog.ProductData;
 import com.onlinestore.model.catalog.ProductRules;
 import com.onlinestore.model.shared.Id;
 import com.onlinestore.model.shared.Quantity;
+import com.onlinestore.repository.CategoryRepository;
+import com.onlinestore.repository.ProductRepository;
 import com.onlinestore.service.dto.ProductForm;
 import java.time.Clock;
 import java.util.Currency;
@@ -13,7 +15,8 @@ import java.util.Currency;
 /** Product management by the administrator (DS-42, DS-43). */
 public class ProductManagementService {
 
-    private final InMemoryDatabase database;
+    private final ProductRepository products;
+    private final CategoryRepository categories;
     private final AccessPolicy access;
     private final Currency currency;
     private final Clock clock;
@@ -21,14 +24,16 @@ public class ProductManagementService {
     /**
      * Creates the service.
      *
-     * @param database storage
+     * @param products Product storage
+     * @param categories Category storage
      * @param access   access checks
      * @param currency currency of product prices
      * @param clock    time source
      */
-    public ProductManagementService(InMemoryDatabase database, AccessPolicy access,
-                                    Currency currency, Clock clock) {
-        this.database = database;
+    public ProductManagementService(ProductRepository products, CategoryRepository categories,
+        AccessPolicy access, Currency currency, Clock clock) {
+        this.products = products;
+        this.categories = categories;
         this.access = access;
         this.currency = currency;
         this.clock = clock;
@@ -46,7 +51,7 @@ public class ProductManagementService {
         ProductData data = validatedData(form);
         Quantity stock = Quantity.of(form.initialStock().orElse(0));
         Product product = Product.create(Id.newId(), data, stock, clock.instant());
-        database.products().put(product.getId(), product);
+        products.save(product);
         return product.getId();
     }
 
@@ -59,8 +64,9 @@ public class ProductManagementService {
      */
     public void updateProduct(Id<Account> actorId, Id<Product> productId, ProductForm form) {
         access.requireAdministrator(actorId);
-        Product product = database.requireProduct(productId);
+        Product product = products.require(productId);
         product.update(validatedData(form));
+        products.save(product);
     }
 
     /**
@@ -71,13 +77,15 @@ public class ProductManagementService {
      */
     public void deactivateProduct(Id<Account> actorId, Id<Product> productId) {
         access.requireAdministrator(actorId);
-        database.requireProduct(productId).deactivate();
+        Product product = products.require(productId);
+        product.deactivate();
+        products.save(product);
     }
 
     private ProductData validatedData(ProductForm form) {
         ProductRules.requireValid(form.name(), form.price(),
                 form.initialStock().orElse(null), form.categoryId().orElse(null));
-        database.requireCategory(form.categoryId().orElseThrow());
+        categories.require(form.categoryId().orElseThrow());
         return form.toData(currency);
     }
 }

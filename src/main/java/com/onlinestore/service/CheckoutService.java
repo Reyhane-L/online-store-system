@@ -10,6 +10,10 @@ import com.onlinestore.model.ordering.Order;
 import com.onlinestore.model.ordering.OrderItem;
 import com.onlinestore.model.shared.Id;
 import com.onlinestore.model.shared.NotFoundException;
+import com.onlinestore.repository.AddressBookRepository;
+import com.onlinestore.repository.CartRepository;
+import com.onlinestore.repository.OrderRepository;
+import com.onlinestore.repository.ProductRepository;
 import com.onlinestore.service.dto.AddressView;
 import com.onlinestore.service.dto.CheckoutDraft;
 import com.onlinestore.service.dto.OrderDetails;
@@ -19,19 +23,30 @@ import java.util.List;
 /** Starting a checkout and choosing the shipping address (DS-27 to DS-29). */
 public class CheckoutService {
 
-    private final InMemoryDatabase database;
+    private final CartRepository carts;
+    private final ProductRepository products;
+    private final OrderRepository orders;
+    private final AddressBookRepository addressBooks;
     private final AccessPolicy access;
     private final Clock clock;
 
     /**
      * Creates the service.
      *
-     * @param database storage
+     * @param carts Cart storage
+     * @param products Product storage
+     * @param orders Order storage
+     * @param addressBooks AddressBook storage
      * @param access   access checks
      * @param clock    time source
      */
-    public CheckoutService(InMemoryDatabase database, AccessPolicy access, Clock clock) {
-        this.database = database;
+    public CheckoutService(CartRepository carts, ProductRepository products,
+        OrderRepository orders, AddressBookRepository addressBooks, AccessPolicy access,
+        Clock clock) {
+        this.carts = carts;
+        this.products = products;
+        this.orders = orders;
+        this.addressBooks = addressBooks;
         this.access = access;
         this.clock = clock;
     }
@@ -47,18 +62,15 @@ public class CheckoutService {
      */
     public CheckoutDraft startCheckout(Id<Account> actorId) {
         access.requireCustomer(actorId);
-        Cart cart = database.carts().get(actorId);
-        if (cart == null) {
-            throw new EmptyCartException();
-        }
-        cart.ensureReadyForCheckout(database::requireProduct);
+        Cart cart = carts.findByOwner(actorId).orElseThrow(EmptyCartException::new);
+        cart.ensureReadyForCheckout(products::require);
         List<OrderItem> items = cart.getItems().stream().map(item -> {
-            Product product = database.requireProduct(item.getProductId());
+            Product product = products.require(item.getProductId());
             return OrderItem.of(product.getId(), product.getName(), product.getPrice(),
                     item.getQuantity());
         }).toList();
         Order order = Order.create(Id.newId(), actorId, items, clock.instant());
-        database.orders().put(order.getId(), order);
+        orders.save(order);
         return new CheckoutDraft(order.getId(), listShippingAddresses(actorId));
     }
 
@@ -70,9 +82,9 @@ public class CheckoutService {
      */
     public List<AddressView> listShippingAddresses(Id<Account> actorId) {
         access.requireCustomer(actorId);
-        AddressBook book = database.addressBooks().get(actorId);
-        return book == null ? List.of()
-                : book.getAddresses().stream().map(AddressView::from).toList();
+        return addressBooks.findByOwner(actorId)
+                .map(book -> book.getAddresses().stream().map(AddressView::from).toList())
+                .orElse(List.of());
     }
 
     /**
@@ -87,13 +99,12 @@ public class CheckoutService {
     public OrderDetails selectShippingAddress(Id<Account> actorId, Id<Order> orderId,
                                               Id<Address> addressId) {
         access.requireCustomer(actorId);
-        Order order = database.requireOrder(orderId);
+        Order order = orders.require(orderId);
         access.requireOwner(actorId, order.getOwnerId());
-        AddressBook book = database.addressBooks().get(actorId);
-        if (book == null) {
-            throw new NotFoundException("Address", addressId.toString());
-        }
+        AddressBook book = addressBooks.findByOwner(actorId).orElseThrow(
+                () -> new NotFoundException("Address", addressId.toString()));
         order.attachShippingAddress(book.requireAddress(addressId).getDetails());
+        orders.save(order);
         return OrderDetails.forCustomer(order);
     }
 }
