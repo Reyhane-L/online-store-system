@@ -6,6 +6,8 @@ import com.onlinestore.model.catalog.StockChange;
 import com.onlinestore.model.inventory.StockHistoryEntry;
 import com.onlinestore.model.shared.Id;
 import com.onlinestore.model.shared.Quantity;
+import com.onlinestore.repository.ProductRepository;
+import com.onlinestore.repository.StockHistoryRepository;
 import com.onlinestore.service.dto.StockView;
 import java.time.Clock;
 import java.util.List;
@@ -13,19 +15,23 @@ import java.util.List;
 /** Viewing and changing the stock (DS-36, DS-37). */
 public class InventoryService {
 
-    private final InMemoryDatabase database;
+    private final ProductRepository products;
+    private final StockHistoryRepository stockHistory;
     private final AccessPolicy access;
     private final Clock clock;
 
     /**
      * Creates the service.
      *
-     * @param database storage
+     * @param products Product storage
+     * @param stockHistory StockHistory storage
      * @param access   access checks
      * @param clock    time source
      */
-    public InventoryService(InMemoryDatabase database, AccessPolicy access, Clock clock) {
-        this.database = database;
+    public InventoryService(ProductRepository products, StockHistoryRepository stockHistory,
+        AccessPolicy access, Clock clock) {
+        this.products = products;
+        this.stockHistory = stockHistory;
         this.access = access;
         this.clock = clock;
     }
@@ -38,7 +44,7 @@ public class InventoryService {
      */
     public List<StockView> viewInventory(Id<Account> adminId) {
         access.requireAdministrator(adminId);
-        return database.products().values().stream().map(StockView::from).toList();
+        return products.findAll().stream().map(StockView::from).toList();
     }
 
     /**
@@ -54,10 +60,11 @@ public class InventoryService {
      */
     public StockView changeStock(Id<Account> adminId, Id<Product> productId, int delta) {
         access.requireAdministrator(adminId);
-        Product product = database.requireProduct(productId);
+        Product product = products.require(productId);
         StockChange change = StockChange.of(delta);
         Quantity before = product.adjustStock(change);
-        database.stockHistory().add(StockHistoryEntry.record(Id.newId(), productId, change,
+        products.save(product);
+        stockHistory.add(StockHistoryEntry.record(Id.newId(), productId, change,
                 before, product.getStock(), adminId, clock.instant()));
         return StockView.from(product);
     }

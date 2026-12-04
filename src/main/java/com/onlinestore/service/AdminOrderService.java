@@ -4,6 +4,7 @@ import com.onlinestore.model.account.Account;
 import com.onlinestore.model.ordering.Order;
 import com.onlinestore.model.ordering.OrderStatus;
 import com.onlinestore.model.shared.Id;
+import com.onlinestore.repository.OrderRepository;
 import com.onlinestore.service.dto.OrderDetails;
 import com.onlinestore.service.dto.OrderSummary;
 import java.util.Comparator;
@@ -12,17 +13,17 @@ import java.util.List;
 /** The administrator's view of all orders (DS-44). */
 public class AdminOrderService {
 
-    private final InMemoryDatabase database;
+    private final OrderRepository orders;
     private final AccessPolicy access;
 
     /**
      * Creates the service.
      *
-     * @param database storage
+     * @param orders Order storage
      * @param access   access checks
      */
-    public AdminOrderService(InMemoryDatabase database, AccessPolicy access) {
-        this.database = database;
+    public AdminOrderService(OrderRepository orders, AccessPolicy access) {
+        this.orders = orders;
         this.access = access;
     }
 
@@ -35,7 +36,7 @@ public class AdminOrderService {
      */
     public List<OrderSummary> listOrders(Id<Account> adminId, OrderStatus status) {
         access.requireAdministrator(adminId);
-        return database.orders().values().stream()
+        return orders.findAll().stream()
                 .filter(order -> status == null || order.getStatus() == status)
                 .sorted(Comparator.comparing(Order::getCreatedAt).reversed())
                 .map(OrderSummary::from).toList();
@@ -50,6 +51,6 @@ public class AdminOrderService {
      */
     public OrderDetails viewOrder(Id<Account> adminId, Id<Order> orderId) {
         access.requireAdministrator(adminId);
-        return OrderDetails.forAdministrator(database.requireOrder(orderId));
+        return OrderDetails.forAdministrator(orders.require(orderId));
     }
 }

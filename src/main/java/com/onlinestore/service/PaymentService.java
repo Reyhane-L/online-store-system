@@ -3,6 +3,8 @@ package com.onlinestore.service;
 import com.onlinestore.model.account.Account;
 import com.onlinestore.model.ordering.Order;
 import com.onlinestore.model.shared.Id;
+import com.onlinestore.repository.AccountRepository;
+import com.onlinestore.repository.OrderRepository;
 import com.onlinestore.service.dto.GatewayNotification;
 import com.onlinestore.service.dto.PaymentInstruction;
 import com.onlinestore.service.dto.PaymentOutcome;
@@ -16,7 +18,8 @@ public class PaymentService {
     private static final String ORDER_PARAMETER = "orderId";
     private static final String OUTCOME_PARAMETER = "outcome";
 
-    private final InMemoryDatabase database;
+    private final OrderRepository orders;
+    private final AccountRepository accounts;
     private final AccessPolicy access;
     private final PaymentGateway gateway;
     private final NotificationSender notifier;
@@ -25,15 +28,17 @@ public class PaymentService {
     /**
      * Creates the service.
      *
-     * @param database storage
+     * @param orders Order storage
+     * @param accounts Account storage
      * @param access   access checks
      * @param gateway  payment gateway
      * @param notifier message sender
      * @param clock    time source
      */
-    public PaymentService(InMemoryDatabase database, AccessPolicy access,
-                          PaymentGateway gateway, NotificationSender notifier, Clock clock) {
-        this.database = database;
+    public PaymentService(OrderRepository orders, AccountRepository accounts,
+        AccessPolicy access, PaymentGateway gateway, NotificationSender notifier, Clock clock) {
+        this.orders = orders;
+        this.accounts = accounts;
         this.access = access;
         this.gateway = gateway;
         this.notifier = notifier;
@@ -51,7 +56,7 @@ public class PaymentService {
      */
     public PaymentInstruction startPayment(Id<Account> actorId, Id<Order> orderId) {
         access.requireCustomer(actorId);
-        Order order = database.requireOrder(orderId);
+        Order order = orders.require(orderId);
         access.requireOwner(actorId, order.getOwnerId());
         order.ensurePayable();
         return gateway.initiate(orderId, order.getFinalAmount().orElseThrow());
@@ -67,7 +72,7 @@ public class PaymentService {
      * @throws com.onlinestore.model.ordering.AlreadyPaidException    if the order is paid
      */
     public PaymentResult handleGatewayNotification(GatewayNotification notification) {
-        Order order = database.requireOrder(notification.orderId());
+        Order order = orders.require(notification.orderId());
         return switch (notification.status()) {
             case CONFIRMED -> recordConfirmed(order, notification);
             case DECLINED -> recordDeclined(order, notification);
@@ -77,6 +82,7 @@ public class PaymentService {
     private PaymentResult recordConfirmed(Order order, GatewayNotification notification) {
         order.recordConfirmedPayment(Id.newId(), notification.reportedAmount(),
                 notification.gatewayReference(), clock.instant());
+        orders.save(order);
         notify(order, PaymentOutcome.PAID);
         return new PaymentResult(order.getId(), PaymentOutcome.PAID, order.getStatus());
     }
@@ -84,12 +90,13 @@ public class PaymentService {
     private PaymentResult recordDeclined(Order order, GatewayNotification notification) {
         order.recordDeclinedPayment(Id.newId(), notification.reportedAmount(),
                 notification.gatewayReference(), clock.instant());
+        orders.save(order);
         notify(order, PaymentOutcome.FAILED);
         return new PaymentResult(order.getId(), PaymentOutcome.FAILED, order.getStatus());
     }
 
     private void notify(Order order, PaymentOutcome outcome) {
-        Account owner = database.requireAccount(order.getOwnerId());
+        Account owner = accounts.require(order.getOwnerId());
         notifier.send(Notification.to(owner, NotificationType.ORDER_CONFIRMATION,
                 Map.of(ORDER_PARAMETER, order.getId().toString(),
                         OUTCOME_PARAMETER, outcome.name())));
