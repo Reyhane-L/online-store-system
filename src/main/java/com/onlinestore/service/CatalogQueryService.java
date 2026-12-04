@@ -10,6 +10,9 @@ import com.onlinestore.model.catalog.SortOrder;
 import com.onlinestore.model.review.Review;
 import com.onlinestore.model.shared.Id;
 import com.onlinestore.model.shared.NotFoundException;
+import com.onlinestore.repository.CategoryRepository;
+import com.onlinestore.repository.ProductRepository;
+import com.onlinestore.repository.ReviewRepository;
 import com.onlinestore.service.dto.CategoryView;
 import com.onlinestore.service.dto.ProductDetails;
 import com.onlinestore.service.dto.ProductFilterForm;
@@ -24,17 +27,24 @@ import java.util.stream.Stream;
 /** Browsing, details, search, filter, sort and categories (DS-15 to DS-20, DS-41). */
 public class CatalogQueryService {
 
-    private final InMemoryDatabase database;
+    private final ProductRepository products;
+    private final CategoryRepository categories;
+    private final ReviewRepository reviews;
     private final Currency currency;
 
     /**
      * Creates the service.
      *
-     * @param database storage
+     * @param products Product storage
+     * @param categories Category storage
+     * @param reviews Review storage
      * @param currency currency used for price filters
      */
-    public CatalogQueryService(InMemoryDatabase database, Currency currency) {
-        this.database = database;
+    public CatalogQueryService(ProductRepository products, CategoryRepository categories,
+        ReviewRepository reviews, Currency currency) {
+        this.products = products;
+        this.categories = categories;
+        this.reviews = reviews;
         this.currency = currency;
     }
 
@@ -55,13 +65,12 @@ public class CatalogQueryService {
      * @throws NotFoundException if the product does not exist or is inactive
      */
     public ProductDetails viewProductDetails(Id<Product> productId) {
-        Product product = database.requireProduct(productId);
+        Product product = products.require(productId);
         if (!product.isActive()) {
             throw new NotFoundException("Product", productId.toString());
         }
-        Category category = database.requireCategory(product.getCategoryId());
-        List<ReviewView> reviews = database.reviews().stream()
-                .filter(review -> review.getProductId().equals(productId))
+        Category category = categories.require(product.getCategoryId());
+        List<ReviewView> productReviews = reviews.findByProduct(productId).stream()
                 .map(ReviewView::from).toList();
         Optional<BigDecimal> average = product.getRatingSummary().hasRatings()
                 ? Optional.of(product.getRatingSummary().average()) : Optional.empty();
@@ -69,7 +78,7 @@ public class CatalogQueryService {
                 product.getPrice(),
                 product.getImages().stream().map(ProductImage::location).toList(),
                 product.getStock().value(), category.getName(), average,
-                product.getRatingSummary().count(), reviews, product.isAvailable());
+                product.getRatingSummary().count(), productReviews, product.isAvailable());
     }
 
     /**
@@ -103,7 +112,7 @@ public class CatalogQueryService {
      * @return category views
      */
     public List<CategoryView> listCategories() {
-        return database.categories().values().stream().filter(Category::isDisplayable)
+        return categories.findAll().stream().filter(Category::isDisplayable)
                 .map(CategoryView::from).toList();
     }
 
@@ -115,7 +124,7 @@ public class CatalogQueryService {
      * @throws NotFoundException if the category does not exist or is not displayable
      */
     public List<ProductSummary> browseCategory(Id<Category> categoryId) {
-        Category category = database.requireCategory(categoryId);
+        Category category = categories.require(categoryId);
         if (!category.isDisplayable()) {
             throw new NotFoundException("Category", categoryId.toString());
         }
@@ -123,7 +132,7 @@ public class CatalogQueryService {
     }
 
     private List<ProductSummary> query(ProductQuery query) {
-        Stream<Product> selected = database.products().values().stream()
+        Stream<Product> selected = products.findAll().stream()
                 .filter(query::accepts);
         if (query.sortOrder().isPresent()) {
             selected = selected.sorted(query.sortOrder().get().comparator());

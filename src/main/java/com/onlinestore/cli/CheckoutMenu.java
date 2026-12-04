@@ -6,9 +6,8 @@ import com.onlinestore.model.shared.Id;
 import com.onlinestore.model.shared.Money;
 import com.onlinestore.service.CheckoutService;
 import com.onlinestore.service.CustomerOrderService;
-import com.onlinestore.service.NotificationFeed;
+import com.onlinestore.service.GatewaySimulator;
 import com.onlinestore.service.PaymentService;
-import com.onlinestore.service.SimulatedPaymentGateway;
 import com.onlinestore.service.dto.AddressView;
 import com.onlinestore.service.dto.CheckoutDraft;
 import com.onlinestore.service.dto.GatewayNotification;
@@ -32,9 +31,9 @@ public class CheckoutMenu {
     private final CliSession session;
     private final CheckoutService checkout;
     private final PaymentService payment;
-    private final SimulatedPaymentGateway gateway;
+    private final GatewaySimulator gateway;
     private final CustomerOrderService orders;
-    private final NotificationFeed notifications;
+    private final NotificationInbox inbox;
 
     /**
      * Creates the menu.
@@ -46,12 +45,12 @@ public class CheckoutMenu {
      * @param payment       payment service
      * @param gateway       simulated payment gateway
      * @param orders        customer order service
-     * @param notifications simulated message inbox
+     * @param inbox simulated message inbox
      */
     public CheckoutMenu(ConsoleIO io, ViewPrinter printer, CliSession session,
                         CheckoutService checkout, PaymentService payment,
-                        SimulatedPaymentGateway gateway, CustomerOrderService orders,
-                        NotificationFeed notifications) {
+                        GatewaySimulator gateway, CustomerOrderService orders,
+                        NotificationInbox inbox) {
         this.io = io;
         this.printer = printer;
         this.session = session;
@@ -59,7 +58,7 @@ public class CheckoutMenu {
         this.payment = payment;
         this.gateway = gateway;
         this.orders = orders;
-        this.notifications = notifications;
+        this.inbox = inbox;
     }
 
     /** Shows the checkout menu until the user goes back. */
@@ -151,7 +150,7 @@ public class CheckoutMenu {
         }
         PaymentResult result = payment.handleGatewayNotification(notification);
         io.println("Payment " + result.outcome() + ". Order status: " + result.orderStatus());
-        printer.flushMessages(notifications);
+        inbox.flush();
     }
 
     private GatewayNotification notify(PaymentInstruction instruction, GatewayStatus status,

@@ -1,5 +1,6 @@
 package com.onlinestore;
 
+import com.onlinestore.app.ServiceRegistry;
 import com.onlinestore.model.account.Account;
 import com.onlinestore.model.account.AuthSession;
 import com.onlinestore.model.account.AuthenticationFailedException;
@@ -24,7 +25,6 @@ import com.onlinestore.model.shared.Money;
 import com.onlinestore.model.shared.NotFoundException;
 import com.onlinestore.model.shared.ValidationException;
 import com.onlinestore.service.Notification;
-import com.onlinestore.service.ServiceRegistry;
 import com.onlinestore.service.dto.AddressForm;
 import com.onlinestore.service.dto.CartView;
 import com.onlinestore.service.dto.CheckoutDraft;
@@ -62,8 +62,8 @@ public final class ScenarioCheck {
 
     public static void main(String[] args) {
         ScenarioCheck check = new ScenarioCheck();
-        check.admin = check.registry.bootstrapAdministrator("admin@shop.com", "adminpw");
-        check.category = check.registry.seedCategory("Electronics");
+        check.admin = check.registry.bootstrap().createAdministrator("admin@shop.com", "adminpw");
+        check.category = check.registry.bootstrap().createCategory("Electronics");
         check.accounts();
         check.passwordRecovery();
         check.catalog();

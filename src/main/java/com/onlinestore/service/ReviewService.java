@@ -7,6 +7,9 @@ import com.onlinestore.model.review.Review;
 import com.onlinestore.model.review.ReviewText;
 import com.onlinestore.model.shared.Id;
 import com.onlinestore.model.shared.Rating;
+import com.onlinestore.repository.OrderRepository;
+import com.onlinestore.repository.ProductRepository;
+import com.onlinestore.repository.ReviewRepository;
 import com.onlinestore.service.dto.ReviewView;
 import java.time.Clock;
 import java.util.List;
@@ -14,19 +17,26 @@ import java.util.List;
 /** Writing and reading reviews (DS-38 to DS-41). */
 public class ReviewService {
 
-    private final InMemoryDatabase database;
+    private final ProductRepository products;
+    private final ReviewRepository reviews;
+    private final OrderRepository orders;
     private final AccessPolicy access;
     private final Clock clock;
 
     /**
      * Creates the service.
      *
-     * @param database storage
+     * @param products Product storage
+     * @param reviews Review storage
+     * @param orders Order storage
      * @param access   access checks
      * @param clock    time source
      */
-    public ReviewService(InMemoryDatabase database, AccessPolicy access, Clock clock) {
-        this.database = database;
+    public ReviewService(ProductRepository products, ReviewRepository reviews,
+        OrderRepository orders, AccessPolicy access, Clock clock) {
+        this.products = products;
+        this.reviews = reviews;
+        this.orders = orders;
         this.access = access;
         this.clock = clock;
     }
@@ -45,7 +55,7 @@ public class ReviewService {
     public ReviewView submitReview(Id<Account> actorId, Id<Product> productId, String text,
                                    int rating) {
         access.requireCustomer(actorId);
-        Product product = database.requireProduct(productId);
+        Product product = products.require(productId);
         Rating score = Rating.of(rating);
         ReviewText reviewText = text == null || text.isBlank() ? null : ReviewText.of(text);
         if (!hasPurchased(actorId, productId)) {
@@ -53,8 +63,9 @@ public class ReviewService {
         }
         Review review = Review.publish(Id.newId(), productId, actorId, reviewText, score,
                 clock.instant());
-        database.reviews().add(review);
+        reviews.add(review);
         product.registerRating(score);
+        products.save(product);
         return ReviewView.from(review);
     }
 
@@ -65,14 +76,13 @@ public class ReviewService {
      * @return review views
      */
     public List<ReviewView> listReviews(Id<Product> productId) {
-        database.requireProduct(productId);
-        return database.reviews().stream()
-                .filter(review -> review.getProductId().equals(productId))
+        products.require(productId);
+        return reviews.findByProduct(productId).stream()
                 .map(ReviewView::from).toList();
     }
 
     private boolean hasPurchased(Id<Account> actorId, Id<Product> productId) {
-        return database.orders().values().stream().anyMatch(order -> order.isOwnedBy(actorId)
+        return orders.findAll().stream().anyMatch(order -> order.isOwnedBy(actorId)
                 && order.isPaid() && order.containsProduct(productId));
     }
 }
