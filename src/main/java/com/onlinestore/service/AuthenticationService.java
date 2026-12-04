@@ -12,6 +12,8 @@ import com.onlinestore.model.shared.AccessDeniedException;
 import com.onlinestore.model.shared.Id;
 import com.onlinestore.model.shared.NotFoundException;
 import com.onlinestore.model.shared.ValidationException;
+import com.onlinestore.repository.AccountRepository;
+import com.onlinestore.repository.SessionRepository;
 import com.onlinestore.service.dto.LoginCommand;
 import com.onlinestore.service.dto.RegisterCommand;
 import java.time.Clock;
@@ -20,7 +22,8 @@ import java.util.Map;
 /** Registration, login and logout scenarios (DS-1 to DS-9). */
 public class AuthenticationService {
 
-    private final InMemoryDatabase database;
+    private final AccountRepository accounts;
+    private final SessionRepository sessions;
     private final AccountLookup lookup;
     private final NotificationSender notifier;
     private final Clock clock;
@@ -28,14 +31,16 @@ public class AuthenticationService {
     /**
      * Creates the service.
      *
-     * @param database storage
+     * @param accounts Account storage
+     * @param sessions Session storage
      * @param lookup   account lookup
      * @param notifier message sender
      * @param clock    time source
      */
-    public AuthenticationService(InMemoryDatabase database, AccountLookup lookup,
-                                 NotificationSender notifier, Clock clock) {
-        this.database = database;
+    public AuthenticationService(AccountRepository accounts, SessionRepository sessions,
+        AccountLookup lookup, NotificationSender notifier, Clock clock) {
+        this.accounts = accounts;
+        this.sessions = sessions;
         this.lookup = lookup;
         this.notifier = notifier;
         this.clock = clock;
@@ -55,10 +60,10 @@ public class AuthenticationService {
         PlainPassword password = PlainPassword.of(command.password());
         EmailAddress email = command.email().map(EmailAddress::of).orElse(null);
         PhoneNumber phone = command.phone().map(PhoneNumber::of).orElse(null);
-        ContactGuard.requireUnique(database, email, phone, null);
+        ContactGuard.requireUnique(accounts, email, phone, null);
         Account account = Account.register(Id.newId(), email, phone,
                 PasswordHash.hash(password), Role.CUSTOMER, clock.instant());
-        database.accounts().put(account.getId(), account);
+        accounts.save(account);
         notifier.send(Notification.to(account, NotificationType.REGISTRATION_CONFIRMATION,
                 Map.of()));
         return account.getId();
@@ -81,7 +86,7 @@ public class AuthenticationService {
                 .filter(found -> found.verifyPassword(password))
                 .orElseThrow(AuthenticationFailedException::new);
         AuthSession session = AuthSession.open(Id.newId(), account.getId(), clock.instant());
-        database.sessions().put(session.getId(), session);
+        sessions.save(session);
         return session.getId();
     }
 
@@ -92,11 +97,10 @@ public class AuthenticationService {
      * @throws NotFoundException if the session does not exist
      */
     public void logout(Id<AuthSession> sessionId) {
-        AuthSession session = database.sessions().get(sessionId);
-        if (session == null) {
-            throw new NotFoundException("AuthSession", String.valueOf(sessionId));
-        }
+        AuthSession session = sessions.findById(sessionId).orElseThrow(
+                () -> new NotFoundException("AuthSession", String.valueOf(sessionId)));
         session.close(clock.instant());
+        sessions.save(session);
     }
 
     /**
@@ -107,7 +111,7 @@ public class AuthenticationService {
      * @throws AccessDeniedException if the session is unknown or closed (BR-10)
      */
     public Id<Account> resolveActor(Id<AuthSession> sessionId) {
-        AuthSession session = database.sessions().get(sessionId);
+        AuthSession session = sessions.findById(sessionId).orElse(null);
         if (session == null || !session.isActive()) {
             throw new AccessDeniedException("no active session");
         }
@@ -122,6 +126,6 @@ public class AuthenticationService {
      * @throws AccessDeniedException if the session is unknown or closed
      */
     public Role resolveRole(Id<AuthSession> sessionId) {
-        return database.requireAccount(resolveActor(sessionId)).getRole();
+        return accounts.require(resolveActor(sessionId)).getRole();
     }
 }

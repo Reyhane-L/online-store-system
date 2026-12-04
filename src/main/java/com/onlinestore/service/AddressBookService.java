@@ -4,6 +4,7 @@ import com.onlinestore.model.account.Account;
 import com.onlinestore.model.address.Address;
 import com.onlinestore.model.address.AddressBook;
 import com.onlinestore.model.shared.Id;
+import com.onlinestore.repository.AddressBookRepository;
 import com.onlinestore.service.dto.AddressForm;
 import com.onlinestore.service.dto.AddressView;
 import java.util.List;
@@ -11,17 +12,17 @@ import java.util.List;
 /** Managing the customer's address book (DS-14). */
 public class AddressBookService {
 
-    private final InMemoryDatabase database;
+    private final AddressBookRepository addressBooks;
     private final AccessPolicy access;
 
     /**
      * Creates the service.
      *
-     * @param database storage
+     * @param addressBooks AddressBook storage
      * @param access   access checks
      */
-    public AddressBookService(InMemoryDatabase database, AccessPolicy access) {
-        this.database = database;
+    public AddressBookService(AddressBookRepository addressBooks, AccessPolicy access) {
+        this.addressBooks = addressBooks;
         this.access = access;
     }
 
@@ -45,7 +46,9 @@ public class AddressBookService {
      */
     public AddressView addAddress(Id<Account> actorId, AddressForm form) {
         access.requireCustomer(actorId);
-        Address address = loadOrCreateBook(actorId).add(Id.newId(), form.toDetails());
+        AddressBook book = loadOrCreateBook(actorId);
+        Address address = book.add(Id.newId(), form.toDetails());
+        addressBooks.save(book);
         return AddressView.from(address);
     }
 
@@ -60,7 +63,7 @@ public class AddressBookService {
     public AddressView editAddress(Id<Account> actorId, Id<Address> addressId,
                                    AddressForm form) {
         access.requireCustomer(actorId);
-        return AddressView.from(loadOrCreateBook(actorId).edit(addressId, form.toDetails()));
+        return AddressView.from(edited(actorId, addressId, form));
     }
 
     /**
@@ -74,6 +77,7 @@ public class AddressBookService {
         access.requireCustomer(actorId);
         AddressBook book = loadOrCreateBook(actorId);
         book.markAsDefault(addressId);
+        addressBooks.save(book);
         return toViews(book);
     }
 
@@ -88,12 +92,23 @@ public class AddressBookService {
         access.requireCustomer(actorId);
         AddressBook book = loadOrCreateBook(actorId);
         book.delete(addressId);
+        addressBooks.save(book);
         return toViews(book);
     }
 
     private AddressBook loadOrCreateBook(Id<Account> actorId) {
-        return database.addressBooks().computeIfAbsent(actorId,
-                owner -> AddressBook.createFor(Id.newId(), owner));
+        return addressBooks.findByOwner(actorId).orElseGet(() -> {
+            AddressBook book = AddressBook.createFor(Id.newId(), actorId);
+            addressBooks.save(book);
+            return book;
+        });
+    }
+
+    private Address edited(Id<Account> actorId, Id<Address> addressId, AddressForm form) {
+        AddressBook book = loadOrCreateBook(actorId);
+        Address address = book.edit(addressId, form.toDetails());
+        addressBooks.save(book);
+        return address;
     }
 
     private static List<AddressView> toViews(AddressBook book) {

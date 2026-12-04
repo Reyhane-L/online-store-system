@@ -6,6 +6,7 @@ import com.onlinestore.model.account.PhoneNumber;
 import com.onlinestore.model.account.Profile;
 import com.onlinestore.model.shared.Id;
 import com.onlinestore.model.shared.ValidationException;
+import com.onlinestore.repository.AccountRepository;
 import com.onlinestore.service.dto.ProfileView;
 import com.onlinestore.service.dto.UpdateProfileCommand;
 import java.util.Map;
@@ -13,20 +14,20 @@ import java.util.Map;
 /** Viewing and editing the profile (DS-13). */
 public class ProfileService {
 
-    private final InMemoryDatabase database;
+    private final AccountRepository accounts;
     private final AccessPolicy access;
     private final NotificationSender notifier;
 
     /**
      * Creates the service.
      *
-     * @param database storage
+     * @param accounts Account storage
      * @param access   access checks
      * @param notifier message sender
      */
-    public ProfileService(InMemoryDatabase database, AccessPolicy access,
-                          NotificationSender notifier) {
-        this.database = database;
+    public ProfileService(AccountRepository accounts, AccessPolicy access,
+        NotificationSender notifier) {
+        this.accounts = accounts;
         this.access = access;
         this.notifier = notifier;
     }
@@ -60,9 +61,10 @@ public class ProfileService {
                 .orElse(account.getEmail().orElse(null));
         PhoneNumber phone = command.phone().map(PhoneNumber::of)
                 .orElse(account.getPhone().orElse(null));
-        ContactGuard.requireUnique(database, email, phone, account);
+        ContactGuard.requireUnique(accounts, email, phone, account);
         account.updateContactDetails(email, phone);
         account.updateProfile(profile);
+        accounts.save(account);
         notifier.send(Notification.to(account, NotificationType.PROFILE_UPDATE_CONFIRMATION,
                 Map.of()));
         return toView(account);

@@ -1,53 +1,79 @@
 @startuml
 title Online Store — Checkout and Payment Activity
+|Customer|
 start
-:Customer chooses CheckoutMenu option 1;
+:Choose "Start checkout";
+|Services|
 :CheckoutService.startCheckout(actorId);
-:Require customer access;
-:Load cart and check it is non-empty;
-:Check each product is purchasable and has requested stock;
-if (Cart valid?) then (yes)
-  :Copy current product names, prices and quantities into OrderItems;
-  :Create and store unpaid Order;
-  :List customer's shipping addresses;
-  if (Address available and selected?) then (yes)
-    :CheckoutService.selectShippingAddress;
-    :Check customer owns order and address;
-    :Copy AddressDetails and fix final amount;
-    :Customer selects an unpaid order to pay;
-    :PaymentService.startPayment;
-    :Check customer, ownership and payable state;
-    :PaymentGateway.initiate(orderId, finalAmount);
-    :Simulated gateway presents response choices;
-    if (Gateway notification generated?) then (yes)
-      :PaymentService.handleGatewayNotification;
-      if (Gateway status is CONFIRMED?) then (yes)
-        if (Reported amount equals final amount?) then (yes)
-          :Record confirmed Payment;
-          :Set Order status to PAID;
-          :Send order confirmation notification;
-          :Display PAID result;
-        else (no)
-          :Raise AmountMismatchException;
-          :Do not record payment or mark order paid;
-        endif
-      else (no)
-        :Record failed Payment;
-        :Keep Order status UNPAID;
-        :Send failure notification;
-        :Display FAILED result;
-      endif
-    else (no answer)
-      :Leave order unpaid; no payment is recorded;
-      :Display no-answer message;
-    endif
-  else (no)
-    :Tell customer to add an address;
-    :Return to menu; customer can add it and choose option 2 later;
-  endif
+:Require customer role;
+if (Cart exists and is not empty,\nand every product is active\nwith enough stock?) then (yes)
 else (no)
-  :Raise EmptyCartException or UnavailableProductException;
-  :CLI Guard displays domain error;
+  |CLI|
+  :Show the domain error;
+  stop
 endif
+|Services|
+:Copy product names, prices and quantities into OrderItems;
+:Create the unpaid Order and save it in OrderRepository;
+:Return the order id and the saved addresses;
+|CLI|
+if (Customer has a saved address?) then (yes)
+else (no)
+  :Ask the customer to add an address;
+  note right: The unpaid order is kept.\nAn address can be chosen later.
+  stop
+endif
+|Customer|
+if (Select an address?) then (yes)
+else (cancel)
+  stop
+endif
+|Services|
+:CheckoutService.selectShippingAddress;
+:Check order ownership and find the address;
+:Copy AddressDetails, fix the final amount, save the order;
+|Customer|
+:Choose "Pay an order" and select an unpaid order;
+|Services|
+:PaymentService.startPayment;
+:Check role and ownership;
+if (Order unpaid and has a shipping address?) then (yes)
+else (no)
+  |CLI|
+  :Show the domain error;
+  stop
+endif
+|Gateway simulator|
+:PaymentGateway.initiate(orderId, finalAmount);
+|Customer|
+:Choose the simulated gateway answer;
+if (Answer given?) then (yes)
+else (no)
+  |CLI|
+  :Report that the order stays unpaid;
+  stop
+endif
+|Gateway simulator|
+:GatewaySimulator.simulateNotification;
+|Services|
+:PaymentService.handleGatewayNotification;
+if (Status is CONFIRMED?) then (yes)
+  if (Reported amount equals final amount?) then (yes)
+    :Record a confirmed Payment and mark the Order PAID;
+  else (no)
+    :Raise AmountMismatchException;
+    |CLI|
+    :Show the error; nothing is recorded;
+    stop
+  endif
+else (declined)
+  |Services|
+  :Record a failed Payment; Order stays UNPAID;
+endif
+|Services|
+:Save the order;
+:Send a notification with the outcome;
+|CLI|
+:Show the payment result, order status and message;
 stop
 @enduml

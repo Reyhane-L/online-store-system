@@ -3,20 +3,21 @@ package com.onlinestore.service;
 import com.onlinestore.model.account.Account;
 import com.onlinestore.model.account.EmailAddress;
 import com.onlinestore.model.account.PhoneNumber;
+import com.onlinestore.repository.AccountRepository;
 import java.util.Optional;
 
 /** Finds an account by its e-mail or phone identifier (login and recovery). */
 public class AccountLookup {
 
-    private final InMemoryDatabase database;
+    private final AccountRepository accounts;
 
     /**
      * Creates the lookup.
      *
-     * @param database storage to search
+     * @param accounts Account storage
      */
-    public AccountLookup(InMemoryDatabase database) {
-        this.database = database;
+    public AccountLookup(AccountRepository accounts) {
+        this.accounts = accounts;
     }
 
     /**
@@ -38,13 +39,13 @@ public class AccountLookup {
     }
 
     private Optional<Account> findByEmail(EmailAddress email) {
-        return database.accounts().values().stream()
+        return accounts.findAll().stream()
                 .filter(account -> account.getEmail().filter(email::equals).isPresent())
                 .findFirst();
     }
 
     private Optional<Account> findByPhone(PhoneNumber phone) {
-        return database.accounts().values().stream()
+        return accounts.findAll().stream()
                 .filter(account -> account.getPhone().filter(phone::equals).isPresent())
                 .findFirst();
     }
