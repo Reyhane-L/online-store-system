@@ -1,26 +1,32 @@
 @startuml
-title Online Store — Deployment Diagram (documented local execution)
-skinparam componentStyle rectangle
+title Online Store — Deployment Diagram (local execution)
 
-node "Local computer\n(exact OS/host unspecified)" as host {
-  node "Java 17 Runtime\n(single application process)" as jvm {
-    artifact "online-store-1.0-SNAPSHOT.jar\nMain-Class: com.onlinestore.Main" as jar
-    component "CLI + Service + Model" as app
-    database "InMemoryDatabase\n(Map/List; process memory)" as db
-    component "SimulatedPaymentGateway" as gateway
-    component "InMemoryNotificationSender" as notifier
-    jar ..> app : contains
-    app --> db : in-process access
-    app --> gateway : in-process simulation
-    app --> notifier : in-process queue
-  }
+node "Local computer\n<<device>>" as host {
   node "Terminal" as terminal
-  terminal <--> jvm : System.in / System.out
+  node "Java 17+ Runtime\n<<executionEnvironment>>" as jvm {
+    artifact "online-store-1.0-SNAPSHOT.jar\nMain-Class: com.onlinestore.Main" as jar {
+      component "Bootstrap and Wiring" as app
+      component "Console UI" as cli
+      component "Use Cases" as services
+      component "Domain Model" as model
+      component "In-Memory Repositories\n(data lives in process memory)" as memory
+      component "Simulated payment gateway\nand notification sender" as sims
+    }
+  }
 }
 
+terminal -- cli : System.in / System.out
+app ..> cli
+app ..> services
+cli ..> services
+services ..> model
+services ..> memory : through repository interfaces
+services ..> sims : through interfaces
+memory ..> model
+
 note right of jvm
-  Java 17 is specified in pom.xml.
-  The README documents Maven execution and the executable JAR.
-  No remote server, real payment provider, or durable database is configured.
+  pom.xml targets Java 17.
+  No network, remote server, real payment
+  provider or durable database.
 end note
 @enduml

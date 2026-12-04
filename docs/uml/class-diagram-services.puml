@@ -1,0 +1,485 @@
+@startuml
+title Class Diagram 2/4: Services, repositories and composition root
+left to right direction
+skinparam packageStyle rectangle
+hide empty members
+
+package "com.onlinestore" {
+  class Main {
+    -{static} CURRENCY_CODE: String
+    -{static} ADMIN_EMAIL_VARIABLE: String
+    -{static} ADMIN_PASSWORD_VARIABLE: String
+    -{static} DEFAULT_ADMIN_EMAIL: String
+    -{static} DEFAULT_ADMIN_PASSWORD: String
+    +{static} main(String[]): void
+  }
+}
+package "com.onlinestore.app" {
+  class ConsoleAppFactory {
+    +{static} create(ServiceRegistry, InputStream, PrintStream): ConsoleApp
+  }
+  class DemoDataSeeder {
+    -bootstrap: BootstrapService
+    -productManagement: ProductManagementService
+    +seed(Id<Account>): void
+  }
+  class ServiceRegistry {
+    -{static} RESET_LINK_VALIDITY: Duration
+    -authentication: AuthenticationService
+    -passwordRecovery: PasswordRecoveryService
+    -profile: ProfileService
+    -addressBook: AddressBookService
+    -catalogQuery: CatalogQueryService
+    -productManagement: ProductManagementService
+    -cart: CartService
+    -checkout: CheckoutService
+    -payment: PaymentService
+    -customerOrders: CustomerOrderService
+    -adminOrders: AdminOrderService
+    -inventory: InventoryService
+    -reviews: ReviewService
+    -bootstrap: BootstrapService
+    -notifications: InMemoryNotificationSender
+    -paymentGateway: SimulatedPaymentGateway
+    +{static} createInMemory(Clock, Currency): ServiceRegistry
+    +authentication(): AuthenticationService
+    +passwordRecovery(): PasswordRecoveryService
+    +profile(): ProfileService
+    +addressBook(): AddressBookService
+    +catalogQuery(): CatalogQueryService
+    +productManagement(): ProductManagementService
+    +cart(): CartService
+    +checkout(): CheckoutService
+    +payment(): PaymentService
+    +customerOrders(): CustomerOrderService
+    +adminOrders(): AdminOrderService
+    +inventory(): InventoryService
+    +reviews(): ReviewService
+    +bootstrap(): BootstrapService
+    +notifications(): NotificationFeed
+    +paymentGateway(): GatewaySimulator
+  }
+}
+package "com.onlinestore.repository" {
+  interface AccountRepository {
+    +save(Account): void
+    +findById(Id<Account>): Optional<Account>
+    +findAll(): List<Account>
+    +require(Id<Account>): Account
+  }
+  interface AddressBookRepository {
+    +save(AddressBook): void
+    +findByOwner(Id<Account>): Optional<AddressBook>
+  }
+  interface CartRepository {
+    +save(Cart): void
+    +findByOwner(Id<Account>): Optional<Cart>
+  }
+  interface CategoryRepository {
+    +save(Category): void
+    +findById(Id<Category>): Optional<Category>
+    +findAll(): List<Category>
+    +require(Id<Category>): Category
+  }
+  interface OrderRepository {
+    +save(Order): void
+    +findById(Id<Order>): Optional<Order>
+    +findAll(): List<Order>
+    +require(Id<Order>): Order
+  }
+  interface ProductRepository {
+    +save(Product): void
+    +findById(Id<Product>): Optional<Product>
+    +findAll(): List<Product>
+    +require(Id<Product>): Product
+  }
+  interface ResetLinkRepository {
+    +save(ResetLink): void
+    +findByToken(String): Optional<ResetLink>
+  }
+  interface ReviewRepository {
+    +add(Review): void
+    +findByProduct(Id<Product>): List<Review>
+  }
+  interface SessionRepository {
+    +save(AuthSession): void
+    +findById(Id<AuthSession>): Optional<AuthSession>
+  }
+  interface StockHistoryRepository {
+    +add(StockHistoryEntry): void
+    +findAll(): List<StockHistoryEntry>
+  }
+}
+package "com.onlinestore.repository.memory" {
+  class InMemoryAccountRepository {
+    -entries: Map<Id<Account>, Account>
+    +save(Account): void
+    +findById(Id<Account>): Optional<Account>
+    +findAll(): List<Account>
+  }
+  class InMemoryAddressBookRepository {
+    -entries: Map<Id<Account>, AddressBook>
+    +save(AddressBook): void
+    +findByOwner(Id<Account>): Optional<AddressBook>
+  }
+  class InMemoryCartRepository {
+    -entries: Map<Id<Account>, Cart>
+    +save(Cart): void
+    +findByOwner(Id<Account>): Optional<Cart>
+  }
+  class InMemoryCategoryRepository {
+    -entries: Map<Id<Category>, Category>
+    +save(Category): void
+    +findById(Id<Category>): Optional<Category>
+    +findAll(): List<Category>
+  }
+  class InMemoryOrderRepository {
+    -entries: Map<Id<Order>, Order>
+    +save(Order): void
+    +findById(Id<Order>): Optional<Order>
+    +findAll(): List<Order>
+  }
+  class InMemoryProductRepository {
+    -entries: Map<Id<Product>, Product>
+    +save(Product): void
+    +findById(Id<Product>): Optional<Product>
+    +findAll(): List<Product>
+  }
+  class InMemoryResetLinkRepository {
+    -entries: Map<String, ResetLink>
+    +save(ResetLink): void
+    +findByToken(String): Optional<ResetLink>
+  }
+  class InMemoryReviewRepository {
+    -entries: List<Review>
+    +add(Review): void
+    +findByProduct(Id<Product>): List<Review>
+  }
+  class InMemorySessionRepository {
+    -entries: Map<Id<AuthSession>, AuthSession>
+    +save(AuthSession): void
+    +findById(Id<AuthSession>): Optional<AuthSession>
+  }
+  class InMemoryStockHistoryRepository {
+    -entries: List<StockHistoryEntry>
+    +add(StockHistoryEntry): void
+    +findAll(): List<StockHistoryEntry>
+  }
+}
+package "com.onlinestore.service" {
+  class AccessPolicy {
+    -accounts: AccountRepository
+    +requireCustomer(Id<Account>): Account
+    +requireAdministrator(Id<Account>): Account
+    +requireOwner(Id<Account>, Id<Account>): void
+  }
+  class AccountLookup {
+    -accounts: AccountRepository
+    +findByIdentifier(String): Optional<Account>
+  }
+  class AddressBookService {
+    -addressBooks: AddressBookRepository
+    -access: AccessPolicy
+    +viewAddressBook(Id<Account>): List<AddressView>
+    +addAddress(Id<Account>, AddressForm): AddressView
+    +editAddress(Id<Account>, Id<Address>, AddressForm): AddressView
+    +markAsDefault(Id<Account>, Id<Address>): List<AddressView>
+    +deleteAddress(Id<Account>, Id<Address>): List<AddressView>
+  }
+  class AdminOrderService {
+    -orders: OrderRepository
+    -access: AccessPolicy
+    +listOrders(Id<Account>, OrderStatus): List<OrderSummary>
+    +viewOrder(Id<Account>, Id<Order>): OrderDetails
+  }
+  class AuthenticationService {
+    -accounts: AccountRepository
+    -sessions: SessionRepository
+    -lookup: AccountLookup
+    -notifier: NotificationSender
+    -clock: Clock
+    +register(RegisterCommand): Id<Account>
+    +login(LoginCommand): Id<AuthSession>
+    +logout(Id<AuthSession>): void
+    +resolveActor(Id<AuthSession>): Id<Account>
+    +resolveRole(Id<AuthSession>): Role
+  }
+  class BootstrapService {
+    -accounts: AccountRepository
+    -categories: CategoryRepository
+    -clock: Clock
+    +createAdministrator(String, String): Id<Account>
+    +createCategory(String): Id<Category>
+  }
+  class CartService {
+    -carts: CartRepository
+    -products: ProductRepository
+    -access: AccessPolicy
+    -currency: Currency
+    +addToCart(Id<Account>, Id<Product>, int): CartView
+    +viewCart(Id<Account>): CartView
+    +changeItemQuantity(Id<Account>, Id<CartItem>, int): CartView
+    +removeItem(Id<Account>, Id<CartItem>): CartView
+    +clearCart(Id<Account>): CartView
+  }
+  class CatalogQueryService {
+    -products: ProductRepository
+    -categories: CategoryRepository
+    -reviews: ReviewRepository
+    -currency: Currency
+    +browseProducts(): List<ProductSummary>
+    +viewProductDetails(Id<Product>): ProductDetails
+    +searchProducts(String): List<ProductSummary>
+    +filterAndSort(String, ProductFilterForm, SortOrder): List<ProductSummary>
+    +listCategories(): List<CategoryView>
+    +browseCategory(Id<Category>): List<ProductSummary>
+  }
+  class CheckoutService {
+    -carts: CartRepository
+    -products: ProductRepository
+    -orders: OrderRepository
+    -addressBooks: AddressBookRepository
+    -access: AccessPolicy
+    -clock: Clock
+    +startCheckout(Id<Account>): CheckoutDraft
+    +listShippingAddresses(Id<Account>): List<AddressView>
+    +selectShippingAddress(Id<Account>, Id<Order>, Id<Address>): OrderDetails
+  }
+  class ContactGuard
+  class CustomerOrderService {
+    -orders: OrderRepository
+    -access: AccessPolicy
+    +listMyOrders(Id<Account>): List<OrderSummary>
+    +viewMyOrder(Id<Account>, Id<Order>): OrderDetails
+  }
+  interface GatewaySimulator {
+    +simulateNotification(String, GatewayStatus, Money): GatewayNotification
+  }
+  class InMemoryNotificationSender {
+    -sent: List<Notification>
+    +send(Notification): void
+    +getSent(): List<Notification>
+    +clear(): void
+  }
+  class InventoryService {
+    -products: ProductRepository
+    -stockHistory: StockHistoryRepository
+    -access: AccessPolicy
+    -clock: Clock
+    +viewInventory(Id<Account>): List<StockView>
+    +changeStock(Id<Account>, Id<Product>, int): StockView
+  }
+  class Notification <<record>> {
+    -email: Optional<EmailAddress>
+    -phone: Optional<PhoneNumber>
+    -type: NotificationType
+    -parameters: Map<String, String>
+    +{static} to(Account, NotificationType, Map<String, String>): Notification
+  }
+  interface NotificationFeed {
+    +getSent(): List<Notification>
+    +clear(): void
+  }
+  interface NotificationSender {
+    +send(Notification): void
+  }
+  enum NotificationType {
+    REGISTRATION_CONFIRMATION
+    RESET_LINK
+    PASSWORD_CHANGE_CONFIRMATION
+    PROFILE_UPDATE_CONFIRMATION
+    ORDER_CONFIRMATION
+  }
+  class PasswordRecoveryService {
+    -{static} TOKEN_BYTES: int
+    -{static} TOKEN_PARAMETER: String
+    -accounts: AccountRepository
+    -resetLinks: ResetLinkRepository
+    -lookup: AccountLookup
+    -notifier: NotificationSender
+    -clock: Clock
+    -linkValidity: Duration
+    -random: SecureRandom
+    +requestReset(String): void
+    +isResetLinkUsable(String): boolean
+    +resetPassword(String, String): void
+  }
+  interface PaymentGateway {
+    +initiate(Id<Order>, Money): PaymentInstruction
+  }
+  class PaymentService {
+    -{static} ORDER_PARAMETER: String
+    -{static} OUTCOME_PARAMETER: String
+    -orders: OrderRepository
+    -accounts: AccountRepository
+    -access: AccessPolicy
+    -gateway: PaymentGateway
+    -notifier: NotificationSender
+    -clock: Clock
+    +startPayment(Id<Account>, Id<Order>): PaymentInstruction
+    +handleGatewayNotification(GatewayNotification): PaymentResult
+  }
+  class ProductManagementService {
+    -products: ProductRepository
+    -categories: CategoryRepository
+    -access: AccessPolicy
+    -currency: Currency
+    -clock: Clock
+    +createProduct(Id<Account>, ProductForm): Id<Product>
+    +updateProduct(Id<Account>, Id<Product>, ProductForm): void
+    +deactivateProduct(Id<Account>, Id<Product>): void
+  }
+  class ProfileService {
+    -accounts: AccountRepository
+    -access: AccessPolicy
+    -notifier: NotificationSender
+    +viewProfile(Id<Account>): ProfileView
+    +updateProfile(Id<Account>, UpdateProfileCommand): ProfileView
+  }
+  class ReviewService {
+    -products: ProductRepository
+    -reviews: ReviewRepository
+    -orders: OrderRepository
+    -access: AccessPolicy
+    -clock: Clock
+    +submitReview(Id<Account>, Id<Product>, String, int): ReviewView
+    +listReviews(Id<Product>): List<ReviewView>
+  }
+  class SimulatedPaymentGateway {
+    -{static} REFERENCE_PREFIX: String
+    -{static} REFERENCE_LENGTH: int
+    -issued: Map<String, PaymentInstruction>
+    +initiate(Id<Order>, Money): PaymentInstruction
+    +simulateNotification(String, GatewayStatus, Money): GatewayNotification
+  }
+}
+
+' Types detailed in another class diagram file
+class Account <<external>>
+class AddressBook <<external>>
+class AuthSession <<external>>
+class Cart <<external>>
+class Category <<external>>
+class EmailAddress <<external>>
+class Order <<external>>
+class PaymentInstruction <<external>>
+class PhoneNumber <<external>>
+class Product <<external>>
+class ResetLink <<external>>
+class Review <<external>>
+class StockHistoryEntry <<external>>
+
+AccessPolicy --> AccountRepository : accounts
+AccountLookup --> AccountRepository : accounts
+AddressBookService --> AccessPolicy : access
+AddressBookService --> AddressBookRepository : addressBooks
+AdminOrderService --> AccessPolicy : access
+AdminOrderService --> OrderRepository : orders
+AuthenticationService --> AccountLookup : lookup
+AuthenticationService --> AccountRepository : accounts
+AuthenticationService --> NotificationSender : notifier
+AuthenticationService --> SessionRepository : sessions
+BootstrapService --> AccountRepository : accounts
+BootstrapService --> CategoryRepository : categories
+CartService --> AccessPolicy : access
+CartService --> CartRepository : carts
+CartService --> ProductRepository : products
+CatalogQueryService --> CategoryRepository : categories
+CatalogQueryService --> ProductRepository : products
+CatalogQueryService --> ReviewRepository : reviews
+CheckoutService --> AccessPolicy : access
+CheckoutService --> AddressBookRepository : addressBooks
+CheckoutService --> CartRepository : carts
+CheckoutService --> OrderRepository : orders
+CheckoutService --> ProductRepository : products
+ConsoleAppFactory ..> ServiceRegistry
+CustomerOrderService --> AccessPolicy : access
+CustomerOrderService --> OrderRepository : orders
+DemoDataSeeder --> BootstrapService : bootstrap
+DemoDataSeeder --> ProductManagementService : productManagement
+InMemoryAccountRepository --> "0..*" Account : entries
+InMemoryAccountRepository ..> Account : entries (Id)
+InMemoryAccountRepository ..|> AccountRepository
+InMemoryAddressBookRepository --> "0..*" AddressBook : entries
+InMemoryAddressBookRepository ..> Account : entries (Id)
+InMemoryAddressBookRepository ..|> AddressBookRepository
+InMemoryCartRepository --> "0..*" Cart : entries
+InMemoryCartRepository ..> Account : entries (Id)
+InMemoryCartRepository ..|> CartRepository
+InMemoryCategoryRepository --> "0..*" Category : entries
+InMemoryCategoryRepository ..> Category : entries (Id)
+InMemoryCategoryRepository ..|> CategoryRepository
+InMemoryNotificationSender --> "0..*" Notification : sent
+InMemoryNotificationSender ..|> NotificationFeed
+InMemoryNotificationSender ..|> NotificationSender
+InMemoryOrderRepository --> "0..*" Order : entries
+InMemoryOrderRepository ..> Order : entries (Id)
+InMemoryOrderRepository ..|> OrderRepository
+InMemoryProductRepository --> "0..*" Product : entries
+InMemoryProductRepository ..> Product : entries (Id)
+InMemoryProductRepository ..|> ProductRepository
+InMemoryResetLinkRepository --> "0..*" ResetLink : entries
+InMemoryResetLinkRepository ..|> ResetLinkRepository
+InMemoryReviewRepository --> "0..*" Review : entries
+InMemoryReviewRepository ..|> ReviewRepository
+InMemorySessionRepository --> "0..*" AuthSession : entries
+InMemorySessionRepository ..> AuthSession : entries (Id)
+InMemorySessionRepository ..|> SessionRepository
+InMemoryStockHistoryRepository --> "0..*" StockHistoryEntry : entries
+InMemoryStockHistoryRepository ..|> StockHistoryRepository
+InventoryService --> AccessPolicy : access
+InventoryService --> ProductRepository : products
+InventoryService --> StockHistoryRepository : stockHistory
+Notification --> EmailAddress : email
+Notification --> NotificationType : type
+Notification --> PhoneNumber : phone
+NotificationFeed ..> Notification
+NotificationSender ..> Notification
+PasswordRecoveryService --> AccountLookup : lookup
+PasswordRecoveryService --> AccountRepository : accounts
+PasswordRecoveryService --> NotificationSender : notifier
+PasswordRecoveryService --> ResetLinkRepository : resetLinks
+PaymentService --> AccessPolicy : access
+PaymentService --> AccountRepository : accounts
+PaymentService --> NotificationSender : notifier
+PaymentService --> OrderRepository : orders
+PaymentService --> PaymentGateway : gateway
+ProductManagementService --> AccessPolicy : access
+ProductManagementService --> CategoryRepository : categories
+ProductManagementService --> ProductRepository : products
+ProfileService --> AccessPolicy : access
+ProfileService --> AccountRepository : accounts
+ProfileService --> NotificationSender : notifier
+ReviewService --> AccessPolicy : access
+ReviewService --> OrderRepository : orders
+ReviewService --> ProductRepository : products
+ReviewService --> ReviewRepository : reviews
+ServiceRegistry --> AddressBookService : addressBook
+ServiceRegistry --> AdminOrderService : adminOrders
+ServiceRegistry --> AuthenticationService : authentication
+ServiceRegistry --> BootstrapService : bootstrap
+ServiceRegistry --> CartService : cart
+ServiceRegistry --> CatalogQueryService : catalogQuery
+ServiceRegistry --> CheckoutService : checkout
+ServiceRegistry --> CustomerOrderService : customerOrders
+ServiceRegistry --> InMemoryNotificationSender : notifications
+ServiceRegistry --> InventoryService : inventory
+ServiceRegistry --> PasswordRecoveryService : passwordRecovery
+ServiceRegistry --> PaymentService : payment
+ServiceRegistry --> ProductManagementService : productManagement
+ServiceRegistry --> ProfileService : profile
+ServiceRegistry --> ReviewService : reviews
+ServiceRegistry --> SimulatedPaymentGateway : paymentGateway
+ServiceRegistry ..> GatewaySimulator
+ServiceRegistry ..> NotificationFeed
+SimulatedPaymentGateway --> "0..*" PaymentInstruction : issued
+SimulatedPaymentGateway ..|> GatewaySimulator
+SimulatedPaymentGateway ..|> PaymentGateway
+Main ..> ServiceRegistry : creates
+Main ..> DemoDataSeeder : seeds with
+Main ..> ConsoleAppFactory : starts with
+ConsoleAppFactory ..> ConsoleApp : builds
+ServiceRegistry ..> InMemoryAccountRepository : instantiates all\nin-memory repositories
+ServiceRegistry ..> InMemoryNotificationSender : instantiates
+ServiceRegistry ..> SimulatedPaymentGateway : instantiates
+@enduml
