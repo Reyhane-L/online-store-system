@@ -13,6 +13,7 @@ component "Payment Adapter\nSimulatedPaymentGateway" as paymentSim
 component "Notification Adapter\nInMemoryNotificationSender" as notifySim
 interface "PaymentGateway" as gatewayPort
 interface "NotificationSender" as notifyPort
+interface "NotificationFeed" as feedPort
 
 app --> services : creates registry, seeds data
 app --> cli : starts ConsoleApp
@@ -26,8 +27,9 @@ services --> gatewayPort : PaymentService
 services --> notifyPort : payment/account/profile services
 paymentSim -up-|> gatewayPort
 notifySim -up-|> notifyPort
+notifySim -up-|> feedPort
 cli --> paymentSim : simulation controls
-cli --> notifySim : flushes queued notices
+cli --> feedPort : displays and clears queued notices
 note bottom of store
   InMemoryDatabase is an implementation class in the service package,
   not a separate database server or persistence layer.

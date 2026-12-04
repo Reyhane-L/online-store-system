@@ -157,7 +157,7 @@ public class ServiceRegistry {
         return reviews;
     }
 
-    public InMemoryNotificationSender notifications() {
+    public NotificationFeed notifications() {
         return notifications;
     }
 

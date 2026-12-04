@@ -20,6 +20,7 @@ package "Service" {
     +createInMemory(clock, currency): ServiceRegistry
     +bootstrapAdministrator(email, password): Id<Account>
     +seedCategory(name): Id<Category>
+    +notifications(): NotificationFeed
   }
   class InMemoryDatabase
   class AccessPolicy
@@ -47,6 +48,10 @@ package "Service" {
     +simulateNotification(reference, status, paidAmount): GatewayNotification
   }
   interface NotificationSender { +send(notification): void }
+  interface NotificationFeed {
+    +getSent(): List<Notification>
+    +clear(): void
+  }
   class InMemoryNotificationSender
 }
 package "Domain model" {
@@ -173,7 +178,9 @@ CheckoutMenu --> CheckoutService
 CheckoutMenu --> PaymentService
 CheckoutMenu --> CustomerOrderService
 CheckoutMenu --> SimulatedPaymentGateway
-CheckoutMenu --> InMemoryNotificationSender
+CheckoutMenu --> NotificationFeed
+ConsoleApp --> NotificationFeed
+ViewPrinter --> NotificationFeed
 CheckoutService --> InMemoryDatabase
 CheckoutService --> AccessPolicy
 CheckoutService ..> Order : creates / updates
@@ -185,6 +192,7 @@ PaymentService --> NotificationSender
 PaymentService ..> Order : records payment
 SimulatedPaymentGateway ..|> PaymentGateway
 InMemoryNotificationSender ..|> NotificationSender
+InMemoryNotificationSender ..|> NotificationFeed
 
 Account *-- Profile
 Account ..> EmailAddress

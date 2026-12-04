@@ -1,7 +1,7 @@
 package com.onlinestore.cli;
 
 import com.onlinestore.model.shared.DomainException;
-import com.onlinestore.service.InMemoryNotificationSender;
+import com.onlinestore.service.NotificationFeed;
 import com.onlinestore.service.ServiceRegistry;
 import java.io.InputStream;
 import java.io.PrintStream;
@@ -15,7 +15,7 @@ public class ConsoleApp {
     private final ConsoleIO io;
     private final ViewPrinter printer;
     private final CliSession session;
-    private final InMemoryNotificationSender notifications;
+    private final NotificationFeed notifications;
     private final AuthMenu authMenu;
     private final ProfileMenu profileMenu;
     private final AddressMenu addressMenu;

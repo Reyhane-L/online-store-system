@@ -6,7 +6,7 @@ import com.onlinestore.model.shared.Id;
 import com.onlinestore.model.shared.Money;
 import com.onlinestore.service.CheckoutService;
 import com.onlinestore.service.CustomerOrderService;
-import com.onlinestore.service.InMemoryNotificationSender;
+import com.onlinestore.service.NotificationFeed;
 import com.onlinestore.service.PaymentService;
 import com.onlinestore.service.SimulatedPaymentGateway;
 import com.onlinestore.service.dto.AddressView;
@@ -34,7 +34,7 @@ public class CheckoutMenu {
     private final PaymentService payment;
     private final SimulatedPaymentGateway gateway;
     private final CustomerOrderService orders;
-    private final InMemoryNotificationSender notifications;
+    private final NotificationFeed notifications;
 
     /**
      * Creates the menu.
@@ -51,7 +51,7 @@ public class CheckoutMenu {
     public CheckoutMenu(ConsoleIO io, ViewPrinter printer, CliSession session,
                         CheckoutService checkout, PaymentService payment,
                         SimulatedPaymentGateway gateway, CustomerOrderService orders,
-                        InMemoryNotificationSender notifications) {
+                        NotificationFeed notifications) {
         this.io = io;
         this.printer = printer;
         this.session = session;

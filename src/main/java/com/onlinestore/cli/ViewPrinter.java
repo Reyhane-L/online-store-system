@@ -3,7 +3,7 @@ package com.onlinestore.cli;
 import com.onlinestore.model.address.AddressDetails;
 import com.onlinestore.model.shared.Id;
 import com.onlinestore.model.shared.Money;
-import com.onlinestore.service.InMemoryNotificationSender;
+import com.onlinestore.service.NotificationFeed;
 import com.onlinestore.service.Notification;
 import com.onlinestore.service.dto.AddressView;
 import com.onlinestore.service.dto.CartItemView;
@@ -209,14 +209,14 @@ public class ViewPrinter {
     /**
      * Prints and then forgets the messages sent so far (simulated e-mail / SMS inbox).
      *
-     * @param sender in-memory sender holding the messages
+     * @param feed notification feed holding messages to display
      */
-    public void flushMessages(InMemoryNotificationSender sender) {
-        List<Notification> sent = sender.getSent();
+    public void flushMessages(NotificationFeed feed) {
+        List<Notification> sent = feed.getSent();
         if (!sent.isEmpty()) {
             io.println("Messages sent by the system:");
             printNotifications(sent);
-            sender.clear();
+            feed.clear();
         }
     }
 

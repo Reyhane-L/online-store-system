@@ -4,7 +4,7 @@ import com.onlinestore.model.account.AuthSession;
 import com.onlinestore.model.account.Role;
 import com.onlinestore.model.shared.Id;
 import com.onlinestore.service.AuthenticationService;
-import com.onlinestore.service.InMemoryNotificationSender;
+import com.onlinestore.service.NotificationFeed;
 import com.onlinestore.service.PasswordRecoveryService;
 import com.onlinestore.service.dto.LoginCommand;
 import com.onlinestore.service.dto.RegisterCommand;
@@ -17,7 +17,7 @@ public class AuthMenu {
     private final CliSession session;
     private final AuthenticationService authentication;
     private final PasswordRecoveryService passwordRecovery;
-    private final InMemoryNotificationSender notifications;
+    private final NotificationFeed notifications;
 
     /**
      * Creates the menu.
@@ -32,7 +32,7 @@ public class AuthMenu {
     public AuthMenu(ConsoleIO io, ViewPrinter printer, CliSession session,
                     AuthenticationService authentication,
                     PasswordRecoveryService passwordRecovery,
-                    InMemoryNotificationSender notifications) {
+                    NotificationFeed notifications) {
         this.io = io;
         this.printer = printer;
         this.session = session;
