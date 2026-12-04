@@ -6,12 +6,20 @@ object "buyer:Account" as buyer {
   email = buyer@x.com
   role = CUSTOMER
 }
-object "store:InMemoryDatabase" as store {
-  accounts[buyer.id] = buyer
-  addressBooks[buyer.id] = book
-  products[phone.id] = phone
-  carts[buyer.id] = shoppingCart
-  orders[order.id] = order
+object "accountRepo:InMemoryAccountRepository" as accountRepo {
+  entries[buyer.id] = buyer
+}
+object "bookRepo:InMemoryAddressBookRepository" as bookRepo {
+  entries[buyer.id] = book
+}
+object "productRepo:InMemoryProductRepository" as productRepo {
+  entries[phone.id] = phone
+}
+object "cartRepo:InMemoryCartRepository" as cartRepo {
+  entries[buyer.id] = shoppingCart
+}
+object "orderRepo:InMemoryOrderRepository" as orderRepo {
+  entries[order.id] = order
 }
 object "book:AddressBook" as book {
   ownerId = buyer.id
@@ -62,11 +70,11 @@ object "confirmed:Payment" as confirmed {
   gatewayReference = generated at runtime
 }
 
-store *-- buyer : account map entry
-store *-- book : addressBooks[buyer.id]
-store *-- phone : products map entry
-store *-- shoppingCart : carts[buyer.id]
-store *-- order : orders map entry
+accountRepo --> buyer : stores
+bookRepo --> book : stores
+productRepo --> phone : stores
+cartRepo --> shoppingCart : stores
+orderRepo --> order : stores
 book *-- home : contains
 home --> homeDetails : details
 buyer -- order : ownerId
