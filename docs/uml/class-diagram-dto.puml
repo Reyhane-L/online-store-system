@@ -1,0 +1,202 @@
+@startuml
+title Class Diagram 3/4: Service DTOs
+left to right direction
+skinparam packageStyle rectangle
+hide empty members
+
+package "com.onlinestore.service.dto" {
+  class AddressForm <<record>> {
+    -recipientName: String
+    -phoneNumber: String
+    -country: String
+    -city: String
+    -streetAddress: String
+    -postalCode: String
+    -label: String
+    +toDetails(): AddressDetails
+  }
+  class AddressView <<record>> {
+    -id: Id<Address>
+    -recipientName: String
+    -phoneNumber: String
+    -country: String
+    -city: String
+    -streetAddress: String
+    -postalCode: String
+    -label: String
+    -defaultAddress: boolean
+    +{static} from(Address): AddressView
+  }
+  class CartItemView <<record>> {
+    -itemId: Id<CartItem>
+    -productId: Id<Product>
+    -productName: String
+    -unitPrice: Money
+    -quantity: int
+    -subtotal: Money
+  }
+  class CartView <<record>> {
+    -cartId: Id<Cart>
+    -items: List<CartItemView>
+    -totalPrice: Money
+    -itemCount: int
+    -empty: boolean
+  }
+  class CategoryView <<record>> {
+    -id: Id<Category>
+    -name: String
+    +{static} from(Category): CategoryView
+  }
+  class CheckoutDraft <<record>> {
+    -orderId: Id<Order>
+    -addresses: List<AddressView>
+  }
+  class GatewayNotification <<record>> {
+    -orderId: Id<Order>
+    -gatewayReference: String
+    -reportedAmount: Money
+    -status: GatewayStatus
+  }
+  enum GatewayStatus {
+    CONFIRMED
+    DECLINED
+  }
+  class LoginCommand <<record>> {
+    -identifier: String
+    -password: String
+  }
+  class OrderDetails <<record>> {
+    -orderId: Id<Order>
+    -status: OrderStatus
+    -items: List<OrderItemView>
+    -finalAmount: Optional<Money>
+    -shippingAddress: Optional<AddressDetails>
+    -payments: List<PaymentView>
+    +{static} forCustomer(Order): OrderDetails
+    +{static} forAdministrator(Order): OrderDetails
+  }
+  class OrderItemView <<record>> {
+    -productId: Id<Product>
+    -productName: String
+    -unitPrice: Money
+    -quantity: int
+    -subtotal: Money
+    +{static} from(OrderItem): OrderItemView
+  }
+  class OrderSummary <<record>> {
+    -orderId: Id<Order>
+    -createdAt: Instant
+    -status: OrderStatus
+    -finalAmount: Optional<Money>
+    -itemCount: int
+    +{static} from(Order): OrderSummary
+  }
+  class PaymentInstruction <<record>> {
+    -orderId: Id<Order>
+    -amount: Money
+    -gatewayReference: String
+  }
+  enum PaymentOutcome {
+    PAID
+    FAILED
+  }
+  class PaymentResult <<record>> {
+    -orderId: Id<Order>
+    -outcome: PaymentOutcome
+    -orderStatus: OrderStatus
+  }
+  class PaymentView <<record>> {
+    -paymentId: Id<Payment>
+    -status: PaymentStatus
+    -amount: Money
+    -maskedReference: String
+    -recordedAt: Instant
+    -{static} VISIBLE_CHARACTERS: int
+    -{static} MASK: String
+    +{static} masked(Payment): PaymentView
+  }
+  class ProductDetails <<record>> {
+    -id: Id<Product>
+    -name: String
+    -description: String
+    -price: Money
+    -images: List<String>
+    -stock: int
+    -categoryName: String
+    -averageRating: Optional<BigDecimal>
+    -ratingCount: int
+    -reviews: List<ReviewView>
+    -purchasable: boolean
+  }
+  class ProductFilterForm <<record>> {
+    -categoryId: Optional<Id<Category>>
+    -minPrice: Optional<BigDecimal>
+    -maxPrice: Optional<BigDecimal>
+    -brand: Optional<String>
+    -minRating: Optional<Integer>
+    -availableOnly: boolean
+    +{static} of(Id<Category>, BigDecimal, BigDecimal, String, Integer, boolean): ProductFilterForm
+    +{static} none(): ProductFilterForm
+    +toFilter(Currency): ProductFilter
+  }
+  class ProductForm <<record>> {
+    -name: String
+    -description: String
+    -price: BigDecimal
+    -imageLocations: List<String>
+    -categoryId: Optional<Id<Category>>
+    -brand: Optional<String>
+    -initialStock: Optional<Integer>
+    +{static} of(String, String, BigDecimal, List<String>, Id<Category>, String, Integer): ProductForm
+    +toData(Currency): ProductData
+  }
+  class ProductSummary <<record>> {
+    -id: Id<Product>
+    -name: String
+    -price: Money
+    -primaryImage: Optional<String>
+    -averageRating: Optional<BigDecimal>
+    -available: boolean
+    +{static} from(Product): ProductSummary
+  }
+  class ProfileView <<record>> {
+    -email: Optional<String>
+    -phone: Optional<String>
+    -fullName: Optional<String>
+  }
+  class RegisterCommand <<record>> {
+    -email: Optional<String>
+    -phone: Optional<String>
+    -password: String
+    +{static} of(String, String, String): RegisterCommand
+  }
+  class ReviewView <<record>> {
+    -reviewId: Id<Review>
+    -text: Optional<String>
+    -rating: int
+    -createdAt: Instant
+    +{static} from(Review): ReviewView
+  }
+  class StockView <<record>> {
+    -productId: Id<Product>
+    -productName: String
+    -quantity: int
+    +{static} from(Product): StockView
+  }
+  class Texts
+  class UpdateProfileCommand <<record>> {
+    -fullName: Optional<String>
+    -email: Optional<String>
+    -phone: Optional<String>
+    +{static} of(String, String, String): UpdateProfileCommand
+  }
+}
+
+CartView --> "0..*" CartItemView : items
+CheckoutDraft --> "0..*" AddressView : addresses
+GatewayNotification --> GatewayStatus : status
+OrderDetails --> "0..*" OrderItemView : items
+OrderDetails --> "0..*" PaymentView : payments
+PaymentResult --> PaymentOutcome : outcome
+ProductDetails --> "0..*" ReviewView : reviews
+@enduml
