@@ -1,17 +1,20 @@
-# UML source and evidence
+# UML sources
 
-These PlantUML files describe the current implementation. They are source diagrams; no rendered
-images or PDF are included at this stage.
+PlantUML sources for the refactored code. Render them with the PlantUML plugin of IntelliJ IDEA
+or VS Code and export each one as PNG or SVG.
 
-| Diagram | Source evidence |
-|---|---|
-| Class | `src/main/java/com/onlinestore/model/**`; service dependencies and wiring in `service/ServiceRegistry.java`; integration ports in `service/PaymentGateway.java`, `service/NotificationSender.java`, and `service/NotificationFeed.java`. |
-| Object | `src/test/java/com/onlinestore/ScenarioCheck.java`, especially `cartAndCheckoutAndPayment()` and the product update/snapshot check. Runtime-generated identifiers and gateway references are labelled as generated rather than fixed values. |
-| Activity | `cli/CheckoutMenu.java`; `service/CheckoutService.java`; `service/PaymentService.java`; `model/cart/Cart.java`; `model/ordering/Order.java`; `service/SimulatedPaymentGateway.java`. |
-| Component | Package layout and dependencies in `Main.java`, `cli/ConsoleApp.java`, `service/ServiceRegistry.java`, service implementations, and `service/dto/`. `NotificationFeed` is the CLI read-side port for queued simulated notifications. |
-| Deployment | `pom.xml` (Java 17, JAR main class and Maven plugins), `README.md` (local run commands), `Main.java` (stdin/stdout and in-memory registry). Host operating system and physical deployment topology are unspecified. |
+| Diagram | File | Based on |
+|---|---|---|
+| Class (domain) | `class-diagram-domain.puml` | `model/**` |
+| Class (services) | `class-diagram-services.puml` | `Main`, `app`, `service`, `repository/**` |
+| Class (DTOs) | `class-diagram-dto.puml` | `service/dto` |
+| Class (console UI) | `class-diagram-cli.puml` | `cli` |
+| Object | `object-diagram.puml` | `ScenarioCheck.cartAndCheckoutAndPayment()` after the product update |
+| Activity | `activity-diagram.puml` | `CheckoutMenu`, `CheckoutService`, `PaymentService`, `Order` |
+| Component | `component-diagram.puml` | package dependencies and `app/ServiceRegistry` |
+| Deployment | `deployment-diagram.puml` | `pom.xml`, `Main` |
 
-The deployment diagram intentionally models one local execution process. The payment gateway,
-notification sender, and store shown inside it are current in-process implementations, not remote
-infrastructure. The object diagram is a snapshot from the documented scenario runner; its IDs and
-gateway references vary at runtime.
+The class diagram is split into four files to stay readable. Together they declare every
+top-level type under `src/main/java`. They list fields and public methods; constructors and
+record accessors are left out. A type marked `<<external>>` is detailed in another of the four
+files. Object ids and gateway references are generated at run time.
