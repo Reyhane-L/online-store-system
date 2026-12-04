@@ -1,71 +1,94 @@
-# Online Store System
+# سامانه فروشگاه آنلاین (Online Store System)
 
-A console online store written in Java 17: accounts, catalog, shopping cart, checkout,
-simulated payment, order history, reviews and inventory management. Data is kept in memory and
-there are no external dependencies.
+یک فروشگاه آنلاین کنسولی که با **Java 17** پیاده‌سازی شده است و قابلیت‌هایی مانند مدیریت حساب‌های کاربری، کاتالوگ محصولات، سبد خرید، فرایند ثبت سفارش، پرداخت شبیه‌سازی‌شده، تاریخچه سفارش‌ها، ثبت نظرات و مدیریت موجودی را فراهم می‌کند.
 
-## Team
+تمام داده‌ها در حافظه (In-Memory) نگهداری می‌شوند و پروژه فاقد وابستگی‌های خارجی است.
 
-| Name | Student ID | Responsibilities |
-|---|---|---|
-| _TODO_ | _TODO_ | _TODO_ |
-| _TODO_ | _TODO_ | _TODO_ |
+## اعضای تیم
 
-## Project structure
+| نام و نام خانوادگی | شماره دانشجویی |
+|ریحانه امان‌اللهی | ۴۰۳۱۲۰۰۸_ |
 
-```
+
+## ساختار پروژه
+
+```text
 src/main/java/com/onlinestore/
-  Main.java          entry point: configuration and start-up
-  app/               composition root, console wiring, demo data
-  cli/               console menus and output
-  service/           use cases, access checks, gateway and notification interfaces and simulators
-  service/dto/       data passed between the services and the console
-  repository/        storage interfaces
-  repository/memory/ in-memory implementations
-  model/             entities, value objects, business rules, domain exceptions
-src/test/java/       ScenarioCheck, a framework-free check of the business rules
-docs/                design document, SOLID review, UML sources (docs/uml)
-pom.xml              Maven build
+  Main.java          نقطه ورود برنامه: پیکربندی و راه‌اندازی
+  app/               ریشه ترکیب اجزا (Composition Root)، اتصال بخش کنسول و داده‌های آزمایشی
+  cli/               منوهای کنسولی و نمایش خروجی
+  service/           موارد کاربرد (Use Cases)، بررسی دسترسی‌ها، رابط‌های درگاه و اعلان و پیاده‌سازی‌های شبیه‌سازی‌شده
+  service/dto/       داده‌های انتقالی بین سرویس‌ها و کنسول
+  repository/        رابط‌های ذخیره‌سازی
+  repository/memory/ پیاده‌سازی‌های ذخیره‌سازی درون‌حافظه‌ای
+  model/             موجودیت‌ها، اشیای مقداری (Value Objects)، قوانین کسب‌وکار و استثناهای دامنه
+
+src/test/java/       کلاس ScenarioCheck برای بررسی قوانین کسب‌وکار بدون نیاز به فریم‌ورک
+docs/                مستندات طراحی، بررسی اصول SOLID و فایل‌های منبع نمودارهای UML در مسیر docs/uml
+pom.xml              فایل پیکربندی ساخت پروژه با Maven
 ```
 
-The console depends on the services; the services depend on the domain model and on interfaces.
-Only the `app` package chooses concrete storage and adapters.
+بخش کنسول به سرویس‌ها وابسته است و سرویس‌ها نیز به مدل دامنه و رابط‌ها وابستگی دارند.
 
-## Run
+تنها پکیج `app` مسئول انتخاب پیاده‌سازی‌های واقعی ذخیره‌سازی و آداپتورها است.
 
-Requires JDK 17 or newer and Maven.
+## اجرای پروژه
+
+برای اجرای پروژه به **JDK نسخه 17 یا بالاتر** و **Maven** نیاز دارید.
 
 ```bash
 mvn compile exec:java
-# or
+# یا
 mvn package && java -jar target/online-store-1.0-SNAPSHOT.jar
 ```
 
-In IntelliJ IDEA, open `pom.xml` as a project and run `com.onlinestore.Main`.
+در محیط IntelliJ IDEA، فایل `pom.xml` را به‌عنوان یک پروژه باز کنید و کلاس `com.onlinestore.Main` را اجرا کنید.
 
-Demo administrator: `admin@shop.com` / `Admin123!` (override with the environment variables
-`ONLINESTORE_ADMIN_EMAIL` and `ONLINESTORE_ADMIN_PASSWORD`). Four products and three categories
-are created at start-up. Customers register from the guest menu. E-mails and SMS are simulated
-and printed in the terminal.
+**اطلاعات حساب مدیر پیش‌فرض:**
 
-## Check the business rules
+- ایمیل: `admin@shop.com`
+- رمز عبور: `Admin123!`
+
+اطلاعات حساب مدیر را می‌توان از طریق متغیرهای محیطی زیر تغییر داد:
+
+- `ONLINESTORE_ADMIN_EMAIL`
+- `ONLINESTORE_ADMIN_PASSWORD`
+
+در ابتدای اجرای برنامه، چهار محصول و سه دسته‌بندی به‌صورت پیش‌فرض ایجاد می‌شوند. مشتریان می‌توانند از طریق منوی کاربران مهمان (Guest Menu) ثبت‌نام کنند.
+
+ارسال ایمیل و پیامک به‌صورت شبیه‌سازی‌شده انجام می‌شود و پیام‌ها در ترمینال نمایش داده می‌شوند.
+
+## بررسی قوانین کسب‌وکار
+
+برای بررسی عملکرد و صحت قوانین کسب‌وکار پروژه، دستورات زیر را اجرا کنید:
 
 ```bash
 mvn test-compile
 java -ea -cp target/classes:target/test-classes com.onlinestore.ScenarioCheck
 ```
 
-On Windows, separate the class path entries with `;` instead of `:`.
+در سیستم‌عامل ویندوز، به‌جای `:` برای جداسازی مسیرهای Classpath از `;` استفاده کنید.
 
-## Documentation
+## مستندات
 
-- [Design document](docs/design-document.md)
-- [SOLID review](docs/solid-review.md)
-- [UML sources](docs/uml/README.md)
+- [سند طراحی سیستم](docs/design-document.md)
+- [بررسی اصول SOLID](docs/solid-review.md)
+- [فایل‌های منبع نمودارهای UML](docs/uml/README.md)
 
-## Git workflow
+## گردش کار Git (Git Workflow)
 
-`main` holds stable versions and `develop` integrates the team's work. Each member has a
-personal branch and creates feature branches from it. A feature branch is merged into the
-personal branch by pull request, and the personal branch into `develop` by a pull request that
-the other member reviews. Commit messages follow `<type>: <short summary>`.
+شاخه `main` برای نگهداری نسخه‌های پایدار پروژه استفاده می‌شود و شاخه `develop` محل ادغام و یکپارچه‌سازی تغییرات اعضای تیم است.
+
+هر یک از اعضای تیم دارای یک شاخه شخصی (Personal Branch) است و شاخه‌های ویژگی (Feature Branches) را از روی شاخه شخصی خود ایجاد می‌کند.
+
+فرایند ادغام تغییرات به این صورت انجام می‌شود:
+
+1. هر عضو، شاخه ویژگی خود را از طریق یک **Pull Request** با شاخه شخصی خود ادغام می‌کند.
+2. سپس تغییرات شاخه شخصی از طریق یک **Pull Request** به شاخه `develop` منتقل می‌شوند.
+3. در مرحله دوم، عضو دیگر تیم مسئول بررسی (Review) تغییرات است.
+
+پیام‌های ثبت تغییرات (Commit Messages) باید از قالب زیر پیروی کنند:
+
+```text
+<type>: <short summary>
+```
